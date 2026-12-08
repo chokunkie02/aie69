@@ -106,14 +106,14 @@ function CodeLineCanvas({ text, lineNo }: { text: string; lineNo: number }) {
     ctx.clearRect(0, 0, w, h)
     ctx.font = '13px Consolas, "Courier New", monospace'
     ctx.textBaseline = 'middle'
-    ctx.fillStyle = '#c4b5a3'
+    ctx.fillStyle = '#94a3b8'
     ctx.fillText(String(lineNo), 8, h / 2)
-    ctx.fillStyle = '#3e2f23'
+    ctx.fillStyle = '#1e293b'
     const comment = text.indexOf('#')
     const code = comment >= 0 ? text.slice(0, comment) : text
     ctx.fillText(code, 30, h / 2)
     if (comment >= 0) {
-      ctx.fillStyle = '#9a8774'
+      ctx.fillStyle = '#64748b'
       ctx.fillText(text.slice(comment), 30 + ctx.measureText(code).width, h / 2)
     }
   }, [text, lineNo])

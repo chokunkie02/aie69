@@ -3,7 +3,7 @@ import QRCode from 'qrcode'
 import {
   Settings2, Play, Pause, Plus, Square, Trophy, Eye, RotateCcw, X, BookOpen, Gamepad2, Users, ClipboardList,
   LockOpen, Flame, Zap, Target, Moon, Coins, ArrowUp, ArrowDown, Image as ImageIcon, Lightbulb, Printer, Lock,
-  Plane, Car, Bird, Cat, Dog, Ship, Truck, AlertTriangle, type LucideIcon,
+  Plane, Car, Bird, Cat, Dog, Ship, Truck, AlertTriangle, KeyRound, type LucideIcon,
 } from 'lucide-react'
 import {
   BEST_CONFIG, EXPLANATIONS, GAMES, GAME_SUBTITLE, GAME_TITLE, PARAM_INFO, SCENARIO,
@@ -72,7 +72,7 @@ function LobbyView({ board }: { board: BoardResp }) {
   const url = `${window.location.origin}/`
   const [qr, setQr] = useState('')
   useEffect(() => {
-    QRCode.toDataURL(url, { width: 560, margin: 1, color: { dark: '#3e2f23', light: '#fffdf9' } }).then(setQr)
+    QRCode.toDataURL(url, { width: 560, margin: 1, color: { dark: '#1e293b', light: '#ffffff' } }).then(setQr)
   }, [url])
   const steps = [
     { t: 'สแกน QR บนจอนี้ แล้วล็อกอิน', d: 'ใช้ชื่อผู้ใช้กับรหัสที่พี่แจก เล่นคนเดียวด้วยมือถือตัวเอง' },
@@ -101,7 +101,7 @@ function LobbyView({ board }: { board: BoardResp }) {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 10 }}>
             {GAMES.map((g) => (
               <div key={g.key} className="center" style={{ padding: 10, borderRadius: 14, background: 'var(--bg)' }}>
-                <g.icon size={30} color="#8b6b4a" />
+                <g.icon size={30} color="#ff2e93" />
                 <div style={{ fontWeight: 500, fontSize: '0.9rem' }}>{g.name}</div>
                 <div className="muted" style={{ fontSize: '0.8rem' }}>ปลดล็อก {g.paramName}</div>
               </div>
@@ -132,7 +132,7 @@ function ScenarioBig() {
       <div className="card-title" style={titleStyle}><ClipboardList size={22} /> โจทย์: {SCENARIO.title}</div>
       <p style={{ marginBottom: 8 }}>{SCENARIO.story}</p>
       {SCENARIO.facts.map((f) => (
-        <div className="scenario-fact" key={f.text} style={{ fontSize: '1.05rem' }}><span className="ic"><f.icon size={20} color="#c49a6c" /></span><span>{f.text}</span></div>
+        <div className="scenario-fact" key={f.text} style={{ fontSize: '1.05rem' }}><span className="ic"><f.icon size={20} color="#9d4edd" /></span><span>{f.text}</span></div>
       ))}
     </div>
   )
@@ -153,7 +153,7 @@ function PlayView({ board }: { board: BoardResp }) {
         </div>
         <div className="stack" style={{ gap: 8 }}>
           {rows.map((p) => (
-            <div key={p.id} className="row between" style={{ padding: '8px 4px', borderBottom: '1px solid #f4ede3' }}>
+            <div key={p.id} className="row between" style={{ padding: '8px 4px', borderBottom: '1px solid #f1f5f9' }}>
               <span style={{ fontSize: '1.15rem', fontWeight: 500 }}>{p.name}</span>
               <div className="row" style={{ gap: 6 }}>
                 {GAMES.map((g) => {
@@ -182,12 +182,12 @@ function PlayView({ board }: { board: BoardResp }) {
 function TrainingView({ board }: { board: BoardResp }) {
   return (
     <div className="card center" style={{ padding: 48 }}>
-      <Flame size={64} color="#c49a6c" className="pop" />
+      <Flame size={64} color="#9d4edd" className="pop" />
       <h2 style={{ fontSize: '2rem', marginTop: 10 }}>โมเดลของทุกคนกำลังเทรน...</h2>
       <p className="muted" style={{ fontSize: '1.1rem', marginTop: 8 }}>ดูกราฟของตัวเองบนมือถือได้เลย</p>
       <div className="row wrap" style={{ gap: 10, justifyContent: 'center', marginTop: 24 }}>
         {board.players.map((p) => (
-          <span key={p.id} className="chip row" style={{ gap: 6 }}>{p.name} {p.diverged ? <Zap size={14} color="#b5574b" /> : <Settings2 size={14} className="spin" />}</span>
+          <span key={p.id} className="chip row" style={{ gap: 6 }}>{p.name} {p.diverged ? <Zap size={14} color="#ef4444" /> : <Settings2 size={14} className="spin" />}</span>
         ))}
       </div>
     </div>
@@ -210,7 +210,7 @@ function Leaderboard({ rows }: { rows: BoardRow[] }) {
           <div key={p.id} className={`lb-row ${i === 0 ? 'first' : ''} pop`} style={{ animationDelay: `${i * 80}ms` }}>
             <div className="lb-rank">{i + 1}</div>
             <div>
-              <div className="lb-name">{p.name} {p.diverged && <Zap size={16} color="#b5574b" />}</div>
+              <div className="lb-name">{p.name} {p.diverged && <Zap size={16} color="#ef4444" />}</div>
               {p.config && <ConfigLine c={p.config} />}
             </div>
             <div className="lb-score">{pct(p.val)}</div>
@@ -299,8 +299,8 @@ function RevealView({ rows }: { rows: BoardRow[] }) {
 
       {showMore && winner && (
         <>
-          <div className="card center pop" style={{ background: '#fbf1e2', borderColor: 'var(--accent)' }}>
-            <Trophy size={40} color="#c49a6c" />
+          <div className="card center pop" style={{ background: '#ffe4f0', borderColor: 'var(--accent)' }}>
+            <Trophy size={40} color="#9d4edd" />
             <h2 style={{ fontSize: '2.2rem', marginTop: 6 }}>{winner.name} ชนะ! {pct(winner.test)}</h2>
             {winner.config && <ConfigLine c={winner.config} />}
           </div>
@@ -340,7 +340,7 @@ function TestImages({ acc, name }: { acc: number; name: string }) {
           const Icon = x.c.icon
           return (
             <div key={i} className={`img-cell pop ${x.wrong ? 'wrong' : ''}`} style={{ animationDelay: `${i * 60}ms` }} title={x.c.th}>
-              {Icon ? <Icon size={34} color="#8b6b4a" /> : <span style={{ fontSize: '1rem', fontWeight: 500, color: '#8b6b4a' }}>{x.c.th}</span>}
+              {Icon ? <Icon size={34} color="#ff2e93" /> : <span style={{ fontSize: '1rem', fontWeight: 500, color: '#ff2e93' }}>{x.c.th}</span>}
               {x.wrong && <small>ทายว่า{x.guess.th}</small>}
             </div>
           )
@@ -356,7 +356,7 @@ function Explanations() {
       <div className="card-title" style={titleStyle}><Lightbulb size={22} /> ค่าที่ดีที่สุดสำหรับโจทย์นี้</div>
       <div className="stack" style={{ gap: 0 }}>
         {EXPLANATIONS.map((e) => (
-          <div key={e.param} style={{ display: 'grid', gridTemplateColumns: '200px 180px 1fr', gap: 16, padding: '12px 0', borderBottom: '1px solid #f4ede3', alignItems: 'center' }}>
+          <div key={e.param} style={{ display: 'grid', gridTemplateColumns: '200px 180px 1fr', gap: 16, padding: '12px 0', borderBottom: '1px solid #f1f5f9', alignItems: 'center' }}>
             <span style={{ fontWeight: 500 }}>{PARAM_INFO[e.param].name}</span>
             <span className="pill" style={{ justifySelf: 'start', fontSize: '1rem' }}>{e.best}</span>
             <span>{e.why}</span>
@@ -366,6 +366,53 @@ function Explanations() {
       <p className="muted" style={{ marginTop: 12 }}>
         ค่าที่ดีที่สุด: {(Object.keys(PARAM_INFO) as ParamKey[]).map((k) => `${PARAM_INFO[k].name} ${formatParam(k, BEST_CONFIG)}`).join(' · ')}
       </p>
+    </div>
+  )
+}
+
+/* ───────────── บัญชีให้พี่แจกน้อง ───────────── */
+
+interface Account { user: string; pass: string; used: boolean; name: string | null }
+
+function AccountsPanel({ pin }: { pin: string }) {
+  const [list, setList] = useState<Account[] | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const load = async () => {
+    setErr(null)
+    try {
+      const r = await apiPost<{ accounts: Account[] }>('admin', { pin, cmd: 'accounts' }, 1)
+      setList(r.accounts)
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'โหลดไม่ได้')
+    }
+  }
+  if (!list) {
+    return (
+      <>
+        <button className="btn sm" onClick={load}><KeyRound size={14} /> แสดงบัญชีน้อง</button>
+        {err && <p className="error">{err}</p>}
+      </>
+    )
+  }
+  const free = list.filter((a) => !a.used).length
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <div className="row between">
+        <b style={{ fontSize: '0.95rem' }}>บัญชีน้อง (ว่าง {free}/{list.length})</b>
+        <div className="row" style={{ gap: 4 }}>
+          <button className="btn ghost sm" onClick={load} title="โหลดใหม่"><RotateCcw size={14} /></button>
+          <button className="btn ghost sm" onClick={() => setList(null)}>ซ่อน</button>
+        </div>
+      </div>
+      <div className="acc-list">
+        {list.map((a) => (
+          <div key={a.user} className={a.used ? 'acc-row used' : 'acc-row'}>
+            <span className="acc-user">{a.user}</span>
+            <span className="acc-pass">{a.pass}</span>
+            <span className="acc-state">{a.used ? (a.name || 'ยังไม่ตั้งชื่อ') : 'ว่าง'}</span>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -447,6 +494,7 @@ function Controls({ board, onChange }: { board: BoardResp | null; onChange: () =
             {phase === 'leaderboard' && (
               <button className="btn accent sm" disabled={busy} onClick={() => send('reveal')}><Eye size={16} /> เฉลย Test Accuracy</button>
             )}
+            <AccountsPanel pin={pin} />
             <a className="btn ghost sm" href="/print" target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}><Printer size={14} /> พิมพ์ QR ฐาน</a>
             <button className="btn ghost sm" disabled={busy} onClick={() => confirm('ล้างข้อมูลทั้งหมด กลับไปเริ่มใหม่?') && send('reset')}><RotateCcw size={14} /> รีเซ็ตเกม</button>
           </>

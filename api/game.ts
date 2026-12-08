@@ -27,21 +27,24 @@ export const DRAWER_ITEMS = [
   'ดินสอสีแดง', 'พี่วิน', 'ยางลบ', 'รีโมทแอร์', 'หนังยาง', 'แมวน้ำ',
 ]
 
-// บัญชีผู้เล่น: แก้ตรงนี้ (user = ชื่อที่ใช้ล็อกอิน, pass = รหัส, name = ชื่อที่โชว์บนจอ)
+// บัญชีผู้เล่น (สุ่มไว้แล้ว) น้องล็อกอินครั้งแรกแล้วตั้งชื่อเล่นเอง แก้หรือเพิ่มบัญชีได้ตรงนี้
 // แอดมินล็อกอินด้วย user = admin และรหัส = ADMIN_PIN (ค่าเริ่มต้น chokun02)
-export const ACCOUNTS: { user: string; pass: string; name: string }[] = [
-  { user: 'aie01', pass: '1001', name: 'aie01' },
-  { user: 'aie02', pass: '1002', name: 'aie02' },
-  { user: 'aie03', pass: '1003', name: 'aie03' },
-  { user: 'aie04', pass: '1004', name: 'aie04' },
-  { user: 'aie05', pass: '1005', name: 'aie05' },
-  { user: 'aie06', pass: '1006', name: 'aie06' },
-  { user: 'aie07', pass: '1007', name: 'aie07' },
-  { user: 'aie08', pass: '1008', name: 'aie08' },
-  { user: 'aie09', pass: '1009', name: 'aie09' },
-  { user: 'aie10', pass: '1010', name: 'aie10' },
-  { user: 'aie11', pass: '1011', name: 'aie11' },
-  { user: 'aie12', pass: '1012', name: 'aie12' },
+export const ACCOUNTS: { user: string; pass: string }[] = [
+  { user: 'aie01', pass: 'nqsvqn' },
+  { user: 'aie02', pass: 'zghcce' },
+  { user: 'aie03', pass: 'amzcms' },
+  { user: 'aie04', pass: 'k62dcz' },
+  { user: 'aie05', pass: 'axh72f' },
+  { user: 'aie06', pass: '7pjmt8' },
+  { user: 'aie07', pass: 'zprafq' },
+  { user: 'aie08', pass: 'yhbzc2' },
+  { user: 'aie09', pass: '4d8ged' },
+  { user: 'aie10', pass: 'sf5kyj' },
+  { user: 'aie11', pass: 'dxhrd8' },
+  { user: 'aie12', pass: '2n3anz' },
+  { user: 'aie13', pass: '6yv7e5' },
+  { user: 'aie14', pass: '5e3k5m' },
+  { user: 'aie15', pass: 'fsa926' },
 ]
 const ADMIN_USER = 'admin'
 const adminPin = () => process.env.ADMIN_PIN || 'chokun02'
@@ -358,7 +361,7 @@ function playerView(p: Player, phase: Phase) {
 function boardView(players: Player[], phase: Phase) {
   const rows = players.map((p) => ({
     id: p.id,
-    name: p.name,
+    name: p.name || `(${p.account ?? 'ไม่มีชื่อ'})`,
     joinedAt: p.joinedAt,
     found: Object.values(p.games).filter((x) => x.found).length,
     unlocked: Object.values(p.games).filter((x) => x.passed).length,
@@ -427,9 +430,23 @@ export default async function handler(req: Req, res: Res) {
       const mine = players.find((p) => p.account === acc.user)
       if (mine) return res.status(200).json({ pid: mine.id })
       if (atLeast(state.phase, 'training')) return bad(res, 'เกมรอบนี้ปิดรับแล้ว')
-      const p = newPlayer(acc.name, now, acc.user)
+      const p = newPlayer('', now, acc.user)
       await store.setPlayer(p)
       return res.status(200).json({ pid: p.id })
+    }
+
+    /* ── น้องตั้งชื่อเล่นหลังล็อกอินครั้งแรก ── */
+    if (action === 'setName') {
+      const p = await store.getPlayer(String(body.pid ?? ''))
+      if (!p) return bad(res, 'ไม่พบผู้เล่น', 404)
+      const name = String(body.name ?? '').trim().slice(0, 20)
+      if (!name) return bad(res, 'กรุณาใส่ชื่อเล่น')
+      if (atLeast(state.phase, 'training') && p.name) return bad(res, 'เกมรอบนี้ปิดแล้ว เปลี่ยนชื่อไม่ได้')
+      const players = await store.getPlayers()
+      if (players.some((q) => q.id !== p.id && q.name.toLowerCase() === name.toLowerCase())) return bad(res, 'ชื่อนี้มีคนใช้แล้ว ลองชื่ออื่นนะ')
+      p.name = name
+      await store.setPlayer(p)
+      return res.status(200).json({ me: playerView(p, state.phase) })
     }
 
     if (['code', 'start', 'result', 'pick', 'task'].includes(action)) {
@@ -539,6 +556,15 @@ export default async function handler(req: Req, res: Res) {
       switch (cmd) {
         case 'check':
           break
+        case 'accounts': { // รายชื่อบัญชีให้พี่แจกน้อง
+          const players = await store.getPlayers()
+          return res.status(200).json({
+            accounts: ACCOUNTS.map((a) => {
+              const p = players.find((q) => q.account === a.user)
+              return { user: a.user, pass: a.pass, used: !!p, name: p?.name || null }
+            }),
+          })
+        }
         case 'stations': // สำหรับหน้าพิมพ์ QR
           return res.status(200).json({
             stations: STATIONS.map((s, i) => ({ ...s, index: i + 1, name: GAME_NAME[s.game] })),

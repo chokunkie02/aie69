@@ -62,7 +62,7 @@ export function MemoryGame({ info, onDone }: MiniGameProps) {
         <svg viewBox="0 0 320 290" width="100%" style={{ display: 'block', touchAction: 'manipulation' }}>
           {[0, 1, 2, 3, 4, 5].map((a) => [0, 1, 2].map((b) => {
             const from = pos(a), to = pos(Math.floor(a / 3) * 3 + 3 + b)
-            return a < 6 && Math.floor(a / 3) * 3 + 3 + b < 9 ? <line key={`${a}-${b}`} x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke="#efe5d8" strokeWidth="2" /> : null
+            return a < 6 && Math.floor(a / 3) * 3 + 3 + b < 9 ? <line key={`${a}-${b}`} x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke="#ffe4f0" strokeWidth="2" /> : null
           }))}
           {Array.from({ length: 9 }, (_, n) => {
             const p = pos(n)
@@ -70,8 +70,8 @@ export function MemoryGame({ info, onDone }: MiniGameProps) {
             const bad = wrong === n
             return (
               <g key={n} onPointerDown={() => tap(n)} style={{ cursor: showing ? 'default' : 'pointer' }}>
-                <circle cx={p.x} cy={p.y} r={30} fill={bad ? '#b5574b' : on ? '#c49a6c' : '#fffdf9'} stroke={on ? '#8b6b4a' : '#ebe1d3'} strokeWidth={on ? 5 : 3} style={{ transition: 'fill .12s' }} />
-                {on && <circle cx={p.x} cy={p.y} r={40} fill="none" stroke="#c49a6c" strokeWidth="2" opacity=".5" />}
+                <circle cx={p.x} cy={p.y} r={30} fill={bad ? '#ef4444' : on ? '#9d4edd' : '#ffffff'} stroke={on ? '#ff2e93' : '#e2e8f0'} strokeWidth={on ? 5 : 3} style={{ transition: 'fill .12s' }} />
+                {on && <circle cx={p.x} cy={p.y} r={40} fill="none" stroke="#9d4edd" strokeWidth="2" opacity=".5" />}
               </g>
             )
           })}

@@ -21,7 +21,7 @@ export default function PrintStations() {
       localStorage.setItem('tym:pin', pin)
       const withQr = await Promise.all(r.stations.map(async (s) => ({
         ...s,
-        qr: await QRCode.toDataURL(`${window.location.origin}/station/${s.slug}`, { width: 600, margin: 1, color: { dark: '#3e2f23', light: '#ffffff' } }),
+        qr: await QRCode.toDataURL(`${window.location.origin}/station/${s.slug}`, { width: 600, margin: 1, color: { dark: '#1e293b', light: '#ffffff' } }),
       })))
       setStations(withQr)
       setStaff({ taskCodes: r.taskCodes, drawerItems: r.drawerItems })
@@ -50,7 +50,7 @@ export default function PrintStations() {
       {err && <p className="error no-print">{err}</p>}
       {staff && (
         <div className="card no-print stack" style={{ marginBottom: 20, borderColor: 'var(--bad)' }}>
-          <div className="row" style={{ gap: 8 }}><ShieldAlert size={20} color="#b5574b" /><h3>สำหรับพี่สตาฟเท่านั้น (ไม่ถูกพิมพ์)</h3></div>
+          <div className="row" style={{ gap: 8 }}><ShieldAlert size={20} color="#ef4444" /><h3>สำหรับพี่สตาฟเท่านั้น (ไม่ถูกพิมพ์)</h3></div>
           <div className="row wrap" style={{ gap: 24 }}>
             {staff.taskCodes.map((t) => (
               <div key={t.game}>
@@ -76,7 +76,7 @@ export default function PrintStations() {
                 <div className="muted" style={{ letterSpacing: 2 }}>{GAME_TITLE}</div>
                 <h2 style={{ color: 'var(--primary)', fontSize: '1.8rem', margin: '6px 0' }}>ฐานที่ {s.index}</h2>
                 <div className="row" style={{ justifyContent: 'center', gap: 8, marginBottom: 10 }}>
-                  {Icon && <Icon size={22} color="#8b6b4a" />}
+                  {Icon && <Icon size={22} color="#ff2e93" />}
                   <span style={{ fontSize: '1.2rem', fontWeight: 500 }}>{s.name}</span>
                 </div>
                 <img src={s.qr} alt={`QR ฐาน ${s.index}`} style={{ width: '70%', maxWidth: 300 }} />

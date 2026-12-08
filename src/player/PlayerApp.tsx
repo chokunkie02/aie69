@@ -53,6 +53,10 @@ export default function PlayerApp() {
   const me = state.me
   const left = timerLeft(state.timer, now)
 
+  if (!me.name) {
+    return <SetNickname pid={pid} onDone={(m) => poll.setData({ ...state, me: m })} onLogout={() => { localStorage.removeItem(PID_KEY); setPid(null) }} />
+  }
+
   return (
     <div className="app">
       <header className="header" style={{ marginBottom: 14 }}>
@@ -116,11 +120,48 @@ function Join({ phase, onJoined }: { phase: string; onJoined: (pid: string) => v
   )
 }
 
+/* ล็อกอินครั้งแรก: ให้น้องตั้งชื่อเล่นที่จะโชว์บนจอ */
+function SetNickname({ pid, onDone, onLogout }: { pid: string; onDone: (me: Me) => void; onLogout: () => void }) {
+  const [name, setName] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const submit = async () => {
+    if (!name.trim() || busy) return
+    setBusy(true); setErr(null)
+    try {
+      const r = await apiPost<{ me: Me }>('setName', { pid, name: name.trim() })
+      onDone(r.me)
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'ตั้งชื่อไม่สำเร็จ')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="app" style={{ paddingTop: 60 }}>
+      <header className="header">
+        <div className="logo-badge"><User size={34} /></div>
+        <h1 className="title">ตั้งชื่อเล่น</h1>
+        <p className="subtitle">ชื่อนี้จะขึ้นบนจอใหญ่และ Leaderboard</p>
+      </header>
+      <div className="card stack">
+        <label className="muted">ชื่อเล่นของน้อง</label>
+        <input className="input" maxLength={20} value={name} placeholder="เช่น ต้นข้าว" onChange={(e) => { setName(e.target.value); setErr(null) }} onKeyDown={(e) => e.key === 'Enter' && submit()} autoFocus />
+        <button className="btn primary block" disabled={!name.trim() || busy} onClick={submit}>ยืนยันชื่อ</button>
+        {err && <p className="error">{err}</p>}
+      </div>
+      <div className="center" style={{ marginTop: 16 }}>
+        <button className="btn ghost sm" onClick={onLogout}>ออกจากระบบ</button>
+      </div>
+    </div>
+  )
+}
+
 function Lobby() {
   return (
     <div className="stack fade-in">
       <div className="card center">
-        <Hourglass size={36} color="#c49a6c" />
+        <Hourglass size={36} color="#9d4edd" />
         <h3 style={{ marginTop: 6 }}>เข้าเกมแล้ว รอพี่กดเริ่มนะ</h3>
         <p className="muted" style={{ marginTop: 6 }}>
           พอเริ่มแล้ว ให้เดินหา QR ทั้ง 5 ฐาน สแกนแล้วจะได้รหัส 4 หลัก เอามาใส่ในหน้านี้เพื่อปลดล็อกมินิเกม
@@ -243,7 +284,7 @@ function PlayPhase({ me, pid, onMe }: { me: Me; pid: string; onMe: (m: Me) => vo
     const g = active.game
     return (
       <div className="card center pop stack">
-        <Frown size={48} color="#b5574b" style={{ margin: '0 auto' }} />
+        <Frown size={48} color="#ef4444" style={{ margin: '0 auto' }} />
         <h2>ยังไม่ผ่าน</h2>
         <p className="muted">ได้ {active.score}/{active.total} (ต้องได้ {g.pass})</p>
         <button className="btn primary block" disabled={busy} onClick={() => start(g)}><RotateCcw size={16} /> เล่นอีกรอบ</button>
@@ -302,7 +343,7 @@ function PlayPhase({ me, pid, onMe }: { me: Me; pid: string; onMe: (m: Me) => vo
                 onClick={() => (g.kind === 'task' ? setActive({ stage: 'task', game: g }) : start(g))}
                 style={idx === GAMES.length - 1 ? { gridColumn: '1 / -1' } : undefined}
               >
-                {p.found ? <Icon size={30} color="#8b6b4a" /> : <Lock size={30} color="#c4b5a3" />}
+                {p.found ? <Icon size={30} color="#ff2e93" /> : <Lock size={30} color="#94a3b8" />}
                 <span className="gname">{p.found ? g.name : 'ยังไม่เจอฐาน'}</span>
                 <span className="gparam">ปลดล็อก: {g.paramName}</span>
                 {p.picked && (
@@ -353,7 +394,7 @@ function TaskMission({ game, pid, drawerItem, onBack, onPassed }: { game: GameIn
         <p className="muted" style={{ marginTop: 4 }}>ปลดล็อก: {game.paramName}</p>
       </div>
       {game.key === 'drawer' && (
-        <div className="card center" style={{ background: '#fbf1e2', borderColor: 'var(--accent)', boxShadow: 'none' }}>
+        <div className="card center" style={{ background: '#ffe4f0', borderColor: 'var(--accent)', boxShadow: 'none' }}>
           <p className="muted">ของที่น้องต้องหาในลิ้นชัก</p>
           <div style={{ fontSize: '1.6rem', fontWeight: 600, color: 'var(--primary)', marginTop: 4 }}>{drawerItem ?? '-'}</div>
         </div>
@@ -389,7 +430,7 @@ function ConfigCard({ me }: { me: Me }) {
       {(Object.keys(PARAM_INFO) as ParamKey[]).map((k) => {
         const set = me.config[k] !== undefined
         return (
-          <div key={k} className="row between" style={{ padding: '6px 0', borderBottom: '1px solid #f4ede3' }}>
+          <div key={k} className="row between" style={{ padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}>
             <span>{PARAM_INFO[k].name}</span>
             <span style={{ fontWeight: 500, color: set ? 'var(--primary)' : 'var(--text-dim)' }}>
               {formatParam(k, c)} {!set && <small>(ค่าเริ่มต้น)</small>}
@@ -436,7 +477,7 @@ function Training({ me }: { me: Me }) {
         <div className="card center pop">
           {r.diverged ? (
             <>
-              <Zap size={40} color="#b5574b" />
+              <Zap size={40} color="#ef4444" />
               <h3>Loss ระเบิดเป็น NaN!</h3>
               <p className="muted">Learning rate สูงเกินไปสำหรับ optimizer นี้</p>
             </>

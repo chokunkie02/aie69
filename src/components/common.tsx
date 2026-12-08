@@ -39,7 +39,7 @@ export function ScenarioCard({ compact = false }: { compact?: boolean }) {
       {!compact && <p style={{ fontSize: '0.92rem', marginBottom: 8 }}>{SCENARIO.story}</p>}
       {SCENARIO.facts.map((f) => (
         <div className="scenario-fact" key={f.text}>
-          <span className="ic"><f.icon size={18} color="#c49a6c" /></span>
+          <span className="ic"><f.icon size={18} color="#9d4edd" /></span>
           <span>{f.text}</span>
         </div>
       ))}
@@ -61,20 +61,20 @@ export function TrainChart({ curve, upto, height = 200 }: { curve: CurvePoint[];
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: 'block' }}>
       {[0, 0.25, 0.5, 0.75, 1].map((g) => (
         <g key={g}>
-          <line x1={pad.l} x2={W - pad.r} y1={y(g)} y2={y(g)} stroke="#efe5d8" />
-          <text x={pad.l - 6} y={y(g) + 4} fontSize="10" textAnchor="end" fill="#9a8774">{g * 100}%</text>
+          <line x1={pad.l} x2={W - pad.r} y1={y(g)} y2={y(g)} stroke="#ffe4f0" />
+          <text x={pad.l - 6} y={y(g) + 4} fontSize="10" textAnchor="end" fill="#64748b">{g * 100}%</text>
         </g>
       ))}
-      <text x={W / 2} y={H - 4} fontSize="10" textAnchor="middle" fill="#9a8774">epoch</text>
+      <text x={W / 2} y={H - 4} fontSize="10" textAnchor="middle" fill="#64748b">epoch</text>
       {curve.length === 1 ? (
         <>
-          <circle cx={x(1)} cy={y(shown[0].trainAcc)} r="4" fill="#c49a6c" />
-          <circle cx={x(1)} cy={y(shown[0].valAcc)} r="4" fill="#8b6b4a" />
+          <circle cx={x(1)} cy={y(shown[0].trainAcc)} r="4" fill="#9d4edd" />
+          <circle cx={x(1)} cy={y(shown[0].valAcc)} r="4" fill="#ff2e93" />
         </>
       ) : (
         <>
-          <path d={line('trainAcc')} fill="none" stroke="#c49a6c" strokeWidth="2.5" strokeDasharray="5 4" />
-          <path d={line('valAcc')} fill="none" stroke="#8b6b4a" strokeWidth="3" />
+          <path d={line('trainAcc')} fill="none" stroke="#9d4edd" strokeWidth="2.5" strokeDasharray="5 4" />
+          <path d={line('valAcc')} fill="none" stroke="#ff2e93" strokeWidth="3" />
         </>
       )}
     </svg>
@@ -84,8 +84,8 @@ export function TrainChart({ curve, upto, height = 200 }: { curve: CurvePoint[];
 export function ChartLegend() {
   return (
     <div className="row" style={{ justifyContent: 'center', gap: 16, fontSize: '0.85rem' }}>
-      <span style={{ color: '#c49a6c' }}>- - Train</span>
-      <span style={{ color: '#8b6b4a', fontWeight: 500 }}>— Validation</span>
+      <span style={{ color: '#9d4edd' }}>- - Train</span>
+      <span style={{ color: '#ff2e93', fontWeight: 500 }}>— Validation</span>
     </div>
   )
 }
