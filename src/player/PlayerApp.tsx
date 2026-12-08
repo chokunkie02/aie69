@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   Lock, CheckCircle2, Loader2, User, Timer, Hourglass, Gamepad2, Settings2, Flame, Target, Moon, BookOpen,
-  Coins, Zap, PartyPopper, Frown, QrCode, Bot, AlertTriangle, Monitor, RotateCcw, ShieldCheck,
+  Coins, Zap, PartyPopper, Frown, QrCode, Bot, AlertTriangle, Monitor, RotateCcw,
 } from 'lucide-react'
 import {
   DEFAULT_CONFIG, GAMES, GAME_SUBTITLE, GAME_TITLE, PARAM_INFO,
@@ -73,18 +73,24 @@ export default function PlayerApp() {
 }
 
 function Join({ phase, onJoined }: { phase: string; onJoined: (pid: string) => void }) {
-  const [name, setName] = useState('')
+  const [user, setUser] = useState('')
+  const [pass, setPass] = useState('')
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const closed = phase !== 'lobby' && phase !== 'play'
   const submit = async () => {
-    if (!name.trim() || busy) return
+    if (!user.trim() || !pass || busy) return
     setBusy(true); setErr(null)
     try {
-      const r = await apiPost<{ pid: string }>('join', { name: name.trim() })
-      onJoined(r.pid)
+      const r = await apiPost<{ pid?: string; admin?: boolean; pin?: string }>('login', { user: user.trim(), pass }, 1)
+      if (r.admin && r.pin) {
+        localStorage.setItem('tym:pin', r.pin)
+        window.location.href = '/dashboard'
+        return
+      }
+      if (r.pid) onJoined(r.pid)
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'เข้าเกมไม่ได้')
+      setErr(e instanceof Error ? e.message : 'เข้าสู่ระบบไม่ได้')
     } finally {
       setBusy(false)
     }
@@ -97,56 +103,15 @@ function Join({ phase, onJoined }: { phase: string; onJoined: (pid: string) => v
         <p className="subtitle">{GAME_SUBTITLE}</p>
       </header>
       <div className="card stack">
-        {closed ? (
-          <p className="center">เกมรอบนี้ปิดรับผู้เล่นแล้ว</p>
-        ) : (
-          <>
-            <label className="muted">ชื่อเล่นของน้อง</label>
-            <input className="input" maxLength={20} value={name} placeholder="เช่น ต้นข้าว" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} autoFocus />
-            <button className="btn primary block" disabled={!name.trim() || busy} onClick={submit}>เข้าเกม</button>
-            {err && <p className="error">{err}</p>}
-          </>
-        )}
+        {closed && <p className="center muted">เกมรอบนี้ปิดรับผู้เล่นใหม่แล้ว (คนที่มีบัญชีในเกมแล้วยังเข้าดูผลได้)</p>}
+        <label className="muted">ชื่อผู้ใช้</label>
+        <input className="input" autoCapitalize="none" autoCorrect="off" autoComplete="username" maxLength={30} value={user} onChange={(e) => { setUser(e.target.value); setErr(null) }} onKeyDown={(e) => e.key === 'Enter' && submit()} autoFocus />
+        <label className="muted">รหัสผ่าน</label>
+        <input className="input" type="password" autoComplete="current-password" maxLength={40} value={pass} onChange={(e) => { setPass(e.target.value); setErr(null) }} onKeyDown={(e) => e.key === 'Enter' && submit()} />
+        <button className="btn primary block" disabled={!user.trim() || !pass || busy} onClick={submit}>เข้าสู่ระบบ</button>
+        {err && <p className="error">{err}</p>}
+        <p className="muted center" style={{ fontSize: '0.85rem' }}>ชื่อผู้ใช้และรหัสผ่าน พี่จะแจกให้</p>
       </div>
-      <AdminLogin />
-    </div>
-  )
-}
-
-/* ปุ่มแอดมินหน้าแรก: ใส่รหัสถูกแล้วไปหน้า Dashboard */
-function AdminLogin() {
-  const [open, setOpen] = useState(false)
-  const [pin, setPin] = useState('')
-  const [err, setErr] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const submit = async () => {
-    if (!pin || busy) return
-    setBusy(true); setErr(null)
-    try {
-      await apiPost('admin', { pin, cmd: 'check' }, 1)
-      localStorage.setItem('tym:pin', pin)
-      window.location.href = '/dashboard'
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'รหัสไม่ถูกต้อง')
-      setBusy(false)
-    }
-  }
-  if (!open) {
-    return (
-      <div className="center" style={{ marginTop: 18 }}>
-        <button className="btn ghost sm" onClick={() => setOpen(true)}><ShieldCheck size={16} /> แอดมิน</button>
-      </div>
-    )
-  }
-  return (
-    <div className="card stack fade-in" style={{ marginTop: 18 }}>
-      <label className="muted">รหัสแอดมิน</label>
-      <input className="input" type="password" value={pin} onChange={(e) => { setPin(e.target.value); setErr(null) }} onKeyDown={(e) => e.key === 'Enter' && submit()} autoFocus />
-      <div className="row">
-        <button className="btn ghost" onClick={() => { setOpen(false); setPin(''); setErr(null) }}>ยกเลิก</button>
-        <button className="btn primary" style={{ flex: 1 }} disabled={!pin || busy} onClick={submit}>เข้าหน้าแอดมิน</button>
-      </div>
-      {err && <p className="error">{err}</p>}
     </div>
   )
 }

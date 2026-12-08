@@ -27,6 +27,27 @@ export const DRAWER_ITEMS = [
   'ดินสอสีแดง', 'พี่วิน', 'ยางลบ', 'รีโมทแอร์', 'หนังยาง', 'แมวน้ำ',
 ]
 
+// บัญชีผู้เล่น: แก้ตรงนี้ (user = ชื่อที่ใช้ล็อกอิน, pass = รหัส, name = ชื่อที่โชว์บนจอ)
+// แอดมินล็อกอินด้วย user = admin และรหัส = ADMIN_PIN (ค่าเริ่มต้น chokun02)
+export const ACCOUNTS: { user: string; pass: string; name: string }[] = [
+  { user: 'aie01', pass: '1001', name: 'aie01' },
+  { user: 'aie02', pass: '1002', name: 'aie02' },
+  { user: 'aie03', pass: '1003', name: 'aie03' },
+  { user: 'aie04', pass: '1004', name: 'aie04' },
+  { user: 'aie05', pass: '1005', name: 'aie05' },
+  { user: 'aie06', pass: '1006', name: 'aie06' },
+  { user: 'aie07', pass: '1007', name: 'aie07' },
+  { user: 'aie08', pass: '1008', name: 'aie08' },
+  { user: 'aie09', pass: '1009', name: 'aie09' },
+  { user: 'aie10', pass: '1010', name: 'aie10' },
+  { user: 'aie11', pass: '1011', name: 'aie11' },
+  { user: 'aie12', pass: '1012', name: 'aie12' },
+]
+const ADMIN_USER = 'admin'
+const adminPin = () => process.env.ADMIN_PIN || 'chokun02'
+// หมดเวลาแล้วโชว์กราฟเทรนกี่วินาที ก่อนขึ้น Leaderboard เอง
+const TRAINING_SHOW_MS = 12_000
+
 /* ───────────────────────── ค่าคงที่ของเกม ───────────────────────── */
 
 export type Phase = 'lobby' | 'play' | 'training' | 'leaderboard' | 'reveal'
@@ -78,6 +99,7 @@ interface Player {
   id: string
   name: string
   joinedAt: number
+  account?: string
   games: Record<GameKey, GameProgress>
   config: Partial<Config>
   wrongCodes: number
@@ -97,6 +119,7 @@ interface GameState {
   phase: Phase
   timer: Timer
   revealedAt?: number
+  trainingAt?: number
 }
 
 const INITIAL_STATE: GameState = {
@@ -281,6 +304,7 @@ function timerRemaining(t: Timer, now: number): number {
 // ปิดช่วงเล่น: ล็อกทุกคน แล้วคำนวณผลเทรน
 async function finishPlay(store: Store, state: GameState) {
   state.phase = 'training'
+  state.trainingAt = Date.now()
   state.timer = { ...state.timer, running: false, endsAt: null, remainingMs: 0 }
   await store.setState(state)
   for (const p of await store.getPlayers()) {
@@ -295,16 +319,20 @@ async function loadState(store: Store, now: number): Promise<GameState> {
   if (state.phase === 'play' && state.timer.running && state.timer.endsAt && now >= state.timer.endsAt) {
     await finishPlay(store, state)
   }
+  if (state.phase === 'training' && now >= (state.trainingAt ?? 0) + TRAINING_SHOW_MS) {
+    state.phase = 'leaderboard'
+    await store.setState(state)
+  }
   return state
 }
 
 const phaseOrder: Phase[] = ['lobby', 'play', 'training', 'leaderboard', 'reveal']
 const atLeast = (p: Phase, q: Phase) => phaseOrder.indexOf(p) >= phaseOrder.indexOf(q)
 
-function newPlayer(name: string, now: number): Player {
+function newPlayer(name: string, now: number, account?: string): Player {
   const games = {} as Record<GameKey, GameProgress>
   for (const k of Object.keys(GAME_TO_PARAM) as GameKey[]) games[k] = { found: false, attempts: 0, passed: false }
-  return { id: crypto.randomUUID(), name, joinedAt: now, games, config: {}, wrongCodes: 0, lastActionAt: now }
+  return { id: crypto.randomUUID(), name, account, joinedAt: now, games, config: {}, wrongCodes: 0, lastActionAt: now }
 }
 
 function attemptsUsed(p: Player) {
@@ -384,14 +412,22 @@ export default async function handler(req: Req, res: Res) {
       return res.status(200).json({ ...common, players: boardView(players, state.phase), playerCount: players.length })
     }
 
-    /* ── น้องเข้าเกม ── */
-    if (action === 'join') {
-      const name = String(body.name ?? '').trim().slice(0, 20)
-      if (!name) return bad(res, 'กรุณาใส่ชื่อเล่น')
-      if (atLeast(state.phase, 'training')) return bad(res, 'เกมรอบนี้ปิดรับแล้ว')
+    /* ── ล็อกอินด้วยบัญชีที่พี่แจก ── */
+    if (action === 'login') {
+      const user = String(body.user ?? '').trim().toLowerCase()
+      const pass = String(body.pass ?? '')
+      if (!user || !pass) return bad(res, 'กรุณาใส่ชื่อผู้ใช้และรหัสผ่าน')
+      if (user === ADMIN_USER) {
+        if (pass !== adminPin()) return bad(res, 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง', 401)
+        return res.status(200).json({ admin: true, pin: pass })
+      }
+      const acc = ACCOUNTS.find((a) => a.user.toLowerCase() === user)
+      if (!acc || acc.pass !== pass) return bad(res, 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง', 401)
       const players = await store.getPlayers()
-      if (players.some((p) => p.name.toLowerCase() === name.toLowerCase())) return bad(res, 'ชื่อนี้มีคนใช้แล้ว ลองชื่ออื่นนะ')
-      const p = newPlayer(name, now)
+      const mine = players.find((p) => p.account === acc.user)
+      if (mine) return res.status(200).json({ pid: mine.id })
+      if (atLeast(state.phase, 'training')) return bad(res, 'เกมรอบนี้ปิดรับแล้ว')
+      const p = newPlayer(acc.name, now, acc.user)
       await store.setPlayer(p)
       return res.status(200).json({ pid: p.id })
     }
@@ -495,7 +531,7 @@ export default async function handler(req: Req, res: Res) {
 
     /* ── พี่คุมเกม ── */
     if (action === 'admin') {
-      const pin = process.env.ADMIN_PIN || 'chokun02'
+      const pin = adminPin()
       if (String(body.pin ?? '') !== pin) return bad(res, 'รหัสแอดมินไม่ถูกต้อง', 401)
       const cmd = String(body.cmd ?? '')
       const t = state.timer

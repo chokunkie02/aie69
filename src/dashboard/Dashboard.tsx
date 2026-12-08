@@ -75,7 +75,7 @@ function LobbyView({ board }: { board: BoardResp }) {
     QRCode.toDataURL(url, { width: 560, margin: 1, color: { dark: '#3e2f23', light: '#fffdf9' } }).then(setQr)
   }, [url])
   const steps = [
-    { t: 'สแกน QR บนจอนี้ แล้วใส่ชื่อเล่น', d: 'เล่นคนเดียว ใช้มือถือตัวเอง' },
+    { t: 'สแกน QR บนจอนี้ แล้วล็อกอิน', d: 'ใช้ชื่อผู้ใช้กับรหัสที่พี่แจก เล่นคนเดียวด้วยมือถือตัวเอง' },
     { t: 'อ่านโจทย์ให้ดี', d: 'ข้อมูลในโจทย์คือคำใบ้ว่าควรตั้งค่าโมเดลยังไง' },
     { t: 'เดินหา QR ทั้ง 5 ฐาน', d: 'สแกนแล้วได้รหัส 4 หลัก เอามาใส่ในเกมเพื่อปลดล็อกมินิเกมของฐานนั้น' },
     { t: 'เล่นมินิเกมให้ผ่าน แล้วตั้งค่าภายใน 10 วินาที', d: 'ไม่ผ่านเล่นใหม่ได้ไม่จำกัด แต่ถ้าหมดเวลาก่อน = ใช้ค่าเริ่มต้นแย่ๆ' },
@@ -442,7 +442,7 @@ function Controls({ board, onChange }: { board: BoardResp | null; onChange: () =
               <button className="btn bad sm" disabled={busy} onClick={() => confirm('จบช่วงล่าฐานเลยไหม? ทุกคนจะถูกล็อกค่า') && send('endPlay')}><Square size={16} /> จบช่วงเล่น ไปเทรน</button>
             )}
             {phase === 'training' && (
-              <button className="btn primary sm" disabled={busy} onClick={() => send('leaderboard')}><Trophy size={16} /> เปิด Leaderboard</button>
+              <button className="btn primary sm" disabled={busy} onClick={() => send('leaderboard')}><Trophy size={16} /> เปิด Leaderboard เลย</button>
             )}
             {phase === 'leaderboard' && (
               <button className="btn accent sm" disabled={busy} onClick={() => send('reveal')}><Eye size={16} /> เฉลย Test Accuracy</button>
