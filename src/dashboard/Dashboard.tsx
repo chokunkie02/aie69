@@ -1,15 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
 import QRCode from 'qrcode'
-import { Settings2, Play, Pause, Plus, Square, Trophy, Eye, RotateCcw, X } from 'lucide-react'
 import {
-  BEST_CONFIG, CLASSES, EXPLANATIONS, GAMES, GAME_SUBTITLE, GAME_TITLE, MAX_ATTEMPTS, PARAM_INFO, SCENARIO,
+  Settings2, Play, Pause, Plus, Square, Trophy, Eye, RotateCcw, X, BookOpen, Gamepad2, Users, ClipboardList,
+  LockOpen, Flame, Zap, Target, Moon, Coins, ArrowUp, ArrowDown, Image as ImageIcon, Lightbulb, Printer, Lock,
+  Plane, Car, Bird, Cat, Dog, Ship, Truck, AlertTriangle, type LucideIcon,
+} from 'lucide-react'
+import {
+  BEST_CONFIG, EXPLANATIONS, GAMES, GAME_SUBTITLE, GAME_TITLE, PARAM_INFO, SCENARIO,
   formatParam, type ParamKey,
 } from '../config'
 import { apiGet, apiPost, fmtTime, pct, shuffle, timerLeft, useNow, usePoll, type BoardResp, type BoardRow, type Phase } from '../lib/api'
 
 const PHASE_LABEL: Record<Phase, string> = {
   lobby: 'รอผู้เล่น',
-  play: 'ช่วงมินิเกม',
+  play: 'ช่วงล่าฐาน',
   training: 'กำลังเทรน',
   leaderboard: 'Leaderboard',
   reveal: 'เฉลย',
@@ -17,6 +21,8 @@ const PHASE_LABEL: Record<Phase, string> = {
 
 const byVal = (a: BoardRow, b: BoardRow) => (b.val ?? 0) - (a.val ?? 0) || a.attemptsUsed - b.attemptsUsed || a.lastActionAt - b.lastActionAt
 const byTest = (a: BoardRow, b: BoardRow) => (b.test ?? 0) - (a.test ?? 0) || a.attemptsUsed - b.attemptsUsed || a.lastActionAt - b.lastActionAt
+
+const titleStyle = { fontSize: '1.3rem' }
 
 export default function Dashboard() {
   const poll = usePoll(() => apiGet<BoardResp>('board'), 1500)
@@ -54,13 +60,13 @@ export default function Dashboard() {
           {b.phase === 'reveal' && <RevealView rows={b.players} />}
         </div>
       )}
-      {poll.error && b && <p className="error" style={{ marginTop: 12 }}>⚠️ {poll.error}</p>}
+      {poll.error && b && <p className="error" style={{ marginTop: 12 }}><AlertTriangle size={14} style={{ verticalAlign: -2 }} /> {poll.error}</p>}
       <Controls board={b} onChange={poll.refresh} />
     </div>
   )
 }
 
-/* ───────────── รอผู้เล่น: QR + วิธีเล่น ───────────── */
+/* ───────────── รอผู้เล่น: QR เข้าเกม + วิธีเล่น ───────────── */
 
 function LobbyView({ board }: { board: BoardResp }) {
   const url = `${window.location.origin}/`
@@ -69,17 +75,17 @@ function LobbyView({ board }: { board: BoardResp }) {
     QRCode.toDataURL(url, { width: 560, margin: 1, color: { dark: '#3e2f23', light: '#fffdf9' } }).then(setQr)
   }, [url])
   const steps = [
-    { t: 'สแกน QR แล้วใส่ชื่อเล่น', d: 'เล่นคนเดียว ใช้มือถือตัวเอง' },
+    { t: 'สแกน QR บนจอนี้ แล้วใส่ชื่อเล่น', d: 'เล่นคนเดียว ใช้มือถือตัวเอง' },
     { t: 'อ่านโจทย์ให้ดี', d: 'ข้อมูลในโจทย์คือคำใบ้ว่าควรตั้งค่าโมเดลยังไง' },
-    { t: 'เล่นมินิเกม 5 เกม เพื่อปลดล็อกการตั้งค่า', d: `ถูก 4 ใน 5 ข้อถึงผ่าน ไม่ผ่านเล่นใหม่ได้ (โจทย์ใหม่ สูงสุด ${MAX_ATTEMPTS} ชุด)` },
-    { t: 'ผ่านแล้วตั้งค่าภายใน 10 วินาที', d: 'ไม่ผ่านหรือตั้งไม่ทัน = ใช้ค่าเริ่มต้นแย่ๆ' },
-    { t: 'หมดเวลา → โมเดลเทรน → ลุ้นอันดับ', d: 'อันดับแรกดูจาก Validation แต่ตอนจบจะเฉลย Test ของจริง!' },
+    { t: 'เดินหา QR ทั้ง 5 ฐาน', d: 'สแกนแล้วได้รหัส 4 หลัก เอามาใส่ในเกมเพื่อปลดล็อกมินิเกมของฐานนั้น' },
+    { t: 'เล่นมินิเกมให้ผ่าน แล้วตั้งค่าภายใน 10 วินาที', d: 'ไม่ผ่านเล่นใหม่ได้ไม่จำกัด แต่ถ้าหมดเวลาก่อน = ใช้ค่าเริ่มต้นแย่ๆ' },
+    { t: 'หมดเวลาแล้วโมเดลจะเทรน แล้วมาลุ้นอันดับ', d: 'อันดับแรกดูจาก Validation แต่ตอนจบจะเฉลย Test ของจริง!' },
   ]
   return (
     <div className="dash-grid">
       <div className="stack">
         <div className="card">
-          <div className="card-title" style={{ fontSize: '1.3rem' }}>📖 วิธีเล่น</div>
+          <div className="card-title" style={titleStyle}><BookOpen size={22} /> วิธีเล่น</div>
           {steps.map((s, i) => (
             <div className="step" key={i}>
               <div className="step-num">{i + 1}</div>
@@ -91,13 +97,13 @@ function LobbyView({ board }: { board: BoardResp }) {
           ))}
         </div>
         <div className="card">
-          <div className="card-title" style={{ fontSize: '1.3rem' }}>🎮 มินิเกม → ค่าที่ปลดล็อก</div>
+          <div className="card-title" style={titleStyle}><Gamepad2 size={22} /> 5 ฐาน และค่าที่แต่ละฐานปลดล็อก</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 10 }}>
             {GAMES.map((g) => (
               <div key={g.key} className="center" style={{ padding: 10, borderRadius: 14, background: 'var(--bg)' }}>
-                <div style={{ fontSize: '2rem' }}>{g.emoji}</div>
+                <g.icon size={30} color="#8b6b4a" />
                 <div style={{ fontWeight: 500, fontSize: '0.9rem' }}>{g.name}</div>
-                <div className="muted" style={{ fontSize: '0.8rem' }}>→ {g.paramName}</div>
+                <div className="muted" style={{ fontSize: '0.8rem' }}>ปลดล็อก {g.paramName}</div>
               </div>
             ))}
           </div>
@@ -109,7 +115,7 @@ function LobbyView({ board }: { board: BoardResp }) {
           <p style={{ fontSize: '1.2rem', fontWeight: 500, marginTop: 8 }}>{url.replace(/^https?:\/\//, '').replace(/\/$/, '')}</p>
         </div>
         <div className="card">
-          <div className="card-title">👥 เข้าเกมแล้ว {board.playerCount} คน</div>
+          <div className="card-title"><Users size={18} /> เข้าเกมแล้ว {board.playerCount} คน</div>
           <div className="row wrap" style={{ gap: 8 }}>
             {board.players.map((p) => <span key={p.id} className="chip pop">{p.name}</span>)}
             {board.playerCount === 0 && <span className="muted">ยังไม่มีใครเข้า</span>}
@@ -123,10 +129,10 @@ function LobbyView({ board }: { board: BoardResp }) {
 function ScenarioBig() {
   return (
     <div className="card">
-      <div className="card-title" style={{ fontSize: '1.3rem' }}>📋 โจทย์: {SCENARIO.title}</div>
+      <div className="card-title" style={titleStyle}><ClipboardList size={22} /> โจทย์: {SCENARIO.title}</div>
       <p style={{ marginBottom: 8 }}>{SCENARIO.story}</p>
       {SCENARIO.facts.map((f) => (
-        <div className="scenario-fact" key={f.text} style={{ fontSize: '1.05rem' }}><span className="ic">{f.icon}</span><span>{f.text}</span></div>
+        <div className="scenario-fact" key={f.text} style={{ fontSize: '1.05rem' }}><span className="ic"><f.icon size={20} color="#c49a6c" /></span><span>{f.text}</span></div>
       ))}
     </div>
   )
@@ -135,11 +141,16 @@ function ScenarioBig() {
 /* ───────────── ช่วงเล่น: สถานะสดของแต่ละคน ───────────── */
 
 function PlayView({ board }: { board: BoardResp }) {
-  const rows = [...board.players].sort((a, b) => b.unlocked - a.unlocked || a.joinedAt - b.joinedAt)
+  const rows = [...board.players].sort((a, b) => b.unlocked - a.unlocked || b.found - a.found || a.joinedAt - b.joinedAt)
   return (
     <div className="dash-grid">
       <div className="card">
-        <div className="card-title" style={{ fontSize: '1.3rem' }}>🔓 ใครปลดล็อกได้กี่ค่าแล้ว</div>
+        <div className="card-title" style={titleStyle}><LockOpen size={22} /> ใครเจอฐาน / ผ่านเกมแล้วบ้าง</div>
+        <div className="row muted" style={{ gap: 16, fontSize: '0.85rem', marginBottom: 6 }}>
+          <span className="row" style={{ gap: 4 }}><span className="legend-box" /> ยังไม่เจอฐาน</span>
+          <span className="row" style={{ gap: 4 }}><span className="legend-box found" /> เจอฐานแล้ว</span>
+          <span className="row" style={{ gap: 4 }}><span className="legend-box passed" /> ผ่านเกมแล้ว</span>
+        </div>
         <div className="stack" style={{ gap: 8 }}>
           {rows.map((p) => (
             <div key={p.id} className="row between" style={{ padding: '8px 4px', borderBottom: '1px solid #f4ede3' }}>
@@ -147,14 +158,11 @@ function PlayView({ board }: { board: BoardResp }) {
               <div className="row" style={{ gap: 6 }}>
                 {GAMES.map((g) => {
                   const s = p.games[g.key]
-                  const locked = !s.passed && s.attempts >= MAX_ATTEMPTS
+                  const Icon = s.found ? g.icon : Lock
                   return (
-                    <span key={g.key} title={g.name} style={{
-                      width: 38, height: 38, borderRadius: 10, display: 'grid', placeItems: 'center', fontSize: '1.2rem',
-                      background: s.passed ? 'var(--good-soft)' : locked ? 'var(--bad-soft)' : 'var(--bg)',
-                      border: `2px solid ${s.passed ? 'var(--good)' : locked ? 'var(--bad)' : 'transparent'}`,
-                      opacity: s.attempts === 0 && !s.passed ? 0.4 : 1,
-                    }}>{g.emoji}</span>
+                    <span key={g.key} title={g.name} className={`legend-box big ${s.passed ? 'passed' : s.found ? 'found' : ''}`}>
+                      <Icon size={18} />
+                    </span>
                   )
                 })}
                 <span className="pill" style={{ marginLeft: 6, minWidth: 48, justifyContent: 'center' }}>{p.unlocked}/5</span>
@@ -174,12 +182,12 @@ function PlayView({ board }: { board: BoardResp }) {
 function TrainingView({ board }: { board: BoardResp }) {
   return (
     <div className="card center" style={{ padding: 48 }}>
-      <div style={{ fontSize: '4rem' }} className="pop">🔥</div>
+      <Flame size={64} color="#c49a6c" className="pop" />
       <h2 style={{ fontSize: '2rem', marginTop: 10 }}>โมเดลของทุกคนกำลังเทรน...</h2>
       <p className="muted" style={{ fontSize: '1.1rem', marginTop: 8 }}>ดูกราฟของตัวเองบนมือถือได้เลย</p>
       <div className="row wrap" style={{ gap: 10, justifyContent: 'center', marginTop: 24 }}>
         {board.players.map((p) => (
-          <span key={p.id} className="chip">{p.name} {p.diverged ? '💥' : '⚙️'}</span>
+          <span key={p.id} className="chip row" style={{ gap: 6 }}>{p.name} {p.diverged ? <Zap size={14} color="#b5574b" /> : <Settings2 size={14} className="spin" />}</span>
         ))}
       </div>
     </div>
@@ -194,15 +202,15 @@ function Leaderboard({ rows }: { rows: BoardRow[] }) {
   return (
     <div style={{ maxWidth: 860, margin: '0 auto' }}>
       <div className="center" style={{ marginBottom: 18 }}>
-        <h2 style={{ fontSize: '2rem', color: 'var(--primary)' }}>🏆 Leaderboard: Validation Accuracy</h2>
-        <p className="muted" style={{ fontSize: '1.05rem' }}>แต่นี่ยังไม่ใช่ของจริง... ของจริงคือ Test set ที่ยังไม่มีใครเห็น 👀</p>
+        <h2 style={{ fontSize: '2rem', color: 'var(--primary)' }}><Trophy size={28} style={{ verticalAlign: -4 }} /> Leaderboard: Validation Accuracy</h2>
+        <p className="muted" style={{ fontSize: '1.05rem' }}>แต่นี่ยังไม่ใช่ของจริง... ของจริงคือ Test set ที่ยังไม่มีใครเห็น</p>
       </div>
       <div className="stack" style={{ gap: 10 }}>
         {rows.map((p, i) => (
           <div key={p.id} className={`lb-row ${i === 0 ? 'first' : ''} pop`} style={{ animationDelay: `${i * 80}ms` }}>
             <div className="lb-rank">{i + 1}</div>
             <div>
-              <div className="lb-name">{p.name} {p.diverged && '💥'}</div>
+              <div className="lb-name">{p.name} {p.diverged && <Zap size={16} color="#b5574b" />}</div>
               {p.config && <ConfigLine c={p.config} />}
             </div>
             <div className="lb-score">{pct(p.val)}</div>
@@ -248,7 +256,7 @@ function RevealView({ rows }: { rows: BoardRow[] }) {
     <div className="stack" style={{ gap: 28 }}>
       <div style={{ maxWidth: 860, margin: '0 auto', width: '100%' }}>
         <div className="center" style={{ marginBottom: 18 }}>
-          <h2 style={{ fontSize: '2rem', color: 'var(--primary)' }}>🎯 เฉลย: Test Accuracy (ของจริง)</h2>
+          <h2 style={{ fontSize: '2rem', color: 'var(--primary)' }}><Target size={28} style={{ verticalAlign: -4 }} /> เฉลย: Test Accuracy (ของจริง)</h2>
           <p className="muted" style={{ fontSize: '1.05rem' }}>รูปกลางคืน · วันฝนตก · และใครเกินงบ GPU บ้าง?</p>
         </div>
         <div style={{ position: 'relative', height: order.length * ROW_H }}>
@@ -264,15 +272,15 @@ function RevealView({ rows }: { rows: BoardRow[] }) {
                 <div>
                   <div className="lb-name">
                     {p.name}{' '}
-                    {reordered && delta > 0 && <span className="pill good">▲ {delta}</span>}
-                    {reordered && delta < 0 && <span className="pill bad">▼ {-delta}</span>}
+                    {reordered && delta > 0 && <span className="pill good"><ArrowUp size={14} /> {delta}</span>}
+                    {reordered && delta < 0 && <span className="pill bad"><ArrowDown size={14} /> {-delta}</span>}
                   </div>
                   {show && (
                     <div className="row wrap" style={{ gap: 6, fontSize: '0.8rem', marginTop: 2 }}>
-                      {p.shiftPenalty > 0.05 && <span className="pill bad">🌙 ไม่เปิด Aug</span>}
-                      {p.overfit > 0.01 && <span className="pill bad">📚 Overfit</span>}
-                      {p.budgetPenalty > 0 && <span className="pill bad">💸 เกินงบ −{(p.budgetPenalty * 100).toFixed(0)}%</span>}
-                      {p.diverged && <span className="pill bad">💥 NaN</span>}
+                      {p.shiftPenalty > 0.05 && <span className="pill bad"><Moon size={12} /> ไม่เปิด Aug</span>}
+                      {p.overfit > 0.01 && <span className="pill bad"><BookOpen size={12} /> Overfit</span>}
+                      {p.budgetPenalty > 0 && <span className="pill bad"><Coins size={12} /> เกินงบ −{(p.budgetPenalty * 100).toFixed(0)}%</span>}
+                      {p.diverged && <span className="pill bad"><Zap size={12} /> NaN</span>}
                     </div>
                   )}
                 </div>
@@ -293,7 +301,7 @@ function RevealView({ rows }: { rows: BoardRow[] }) {
         <>
           <div className="card center pop" style={{ background: '#fbf1e2', borderColor: 'var(--accent)' }}>
             <Trophy size={40} color="#c49a6c" />
-            <h2 style={{ fontSize: '2.2rem', marginTop: 6 }}>🎉 {winner.name} ชนะ! {pct(winner.test)}</h2>
+            <h2 style={{ fontSize: '2.2rem', marginTop: 6 }}>{winner.name} ชนะ! {pct(winner.test)}</h2>
             {winner.config && <ConfigLine c={winner.config} />}
           </div>
           <TestImages acc={winner.test ?? 0} name={winner.name} />
@@ -304,29 +312,39 @@ function RevealView({ rows }: { rows: BoardRow[] }) {
   )
 }
 
+// คลาสของ CIFAR-10 (บางคลาสไม่มีไอคอน ใช้ตัวอักษรแทน)
+const CIFAR: { th: string; icon: LucideIcon | null }[] = [
+  { th: 'เครื่องบิน', icon: Plane }, { th: 'รถยนต์', icon: Car }, { th: 'นก', icon: Bird }, { th: 'แมว', icon: Cat },
+  { th: 'กวาง', icon: null }, { th: 'หมา', icon: Dog }, { th: 'กบ', icon: null }, { th: 'ม้า', icon: null },
+  { th: 'เรือ', icon: Ship }, { th: 'รถบรรทุก', icon: Truck },
+]
+
 // "รูปทดสอบ" 20 รูป: ขอบเขียว = โมเดลทายถูก, ขอบแดง = ทายผิด
 function TestImages({ acc, name }: { acc: number; name: string }) {
   const cells = useMemo(() => {
     const n = 20
     const correct = Math.round(acc * n)
-    const items = Array.from({ length: n }, (_, i) => CLASSES[(i * 7 + Math.floor(i / 10) * 3 + 3) % CLASSES.length])
+    const items = Array.from({ length: n }, (_, i) => CIFAR[(i * 7 + Math.floor(i / 10) * 3 + 3) % CIFAR.length])
     const wrongIdx = new Set(shuffle(Array.from({ length: n }, (_, i) => i), 42).slice(0, n - correct))
     return items.map((c, i) => {
       const wrong = wrongIdx.has(i)
-      const guess = wrong ? CLASSES[(CLASSES.indexOf(c) + 3 + (i % 4)) % CLASSES.length] : c
+      const guess = wrong ? CIFAR[(CIFAR.indexOf(c) + 3 + (i % 4)) % CIFAR.length] : c
       return { c, wrong, guess }
     })
   }, [acc])
   return (
     <div className="card">
-      <div className="card-title" style={{ fontSize: '1.3rem' }}>🖼️ โมเดลของ {name} ทาย Test set (สุ่ม 20 รูป)</div>
+      <div className="card-title" style={titleStyle}><ImageIcon size={22} /> โมเดลของ {name} ทาย Test set (สุ่ม 20 รูป)</div>
       <div className="img-grid">
-        {cells.map((x, i) => (
-          <div key={i} className={`img-cell pop ${x.wrong ? 'wrong' : ''}`} style={{ animationDelay: `${i * 60}ms` }} title={x.c.th}>
-            {x.c.emoji}
-            {x.wrong && <small>ทายว่า{x.guess.th} {x.guess.emoji}</small>}
-          </div>
-        ))}
+        {cells.map((x, i) => {
+          const Icon = x.c.icon
+          return (
+            <div key={i} className={`img-cell pop ${x.wrong ? 'wrong' : ''}`} style={{ animationDelay: `${i * 60}ms` }} title={x.c.th}>
+              {Icon ? <Icon size={34} color="#8b6b4a" /> : <span style={{ fontSize: '1rem', fontWeight: 500, color: '#8b6b4a' }}>{x.c.th}</span>}
+              {x.wrong && <small>ทายว่า{x.guess.th}</small>}
+            </div>
+          )
+        })}
       </div>
     </div>
   )
@@ -335,7 +353,7 @@ function TestImages({ acc, name }: { acc: number; name: string }) {
 function Explanations() {
   return (
     <div className="card">
-      <div className="card-title" style={{ fontSize: '1.3rem' }}>💡 ค่าที่ดีที่สุดสำหรับโจทย์นี้</div>
+      <div className="card-title" style={titleStyle}><Lightbulb size={22} /> ค่าที่ดีที่สุดสำหรับโจทย์นี้</div>
       <div className="stack" style={{ gap: 0 }}>
         {EXPLANATIONS.map((e) => (
           <div key={e.param} style={{ display: 'grid', gridTemplateColumns: '200px 180px 1fr', gap: 16, padding: '12px 0', borderBottom: '1px solid #f4ede3', alignItems: 'center' }}>
@@ -358,7 +376,7 @@ function Controls({ board, onChange }: { board: BoardResp | null; onChange: () =
   const [open, setOpen] = useState(false)
   const [pin, setPin] = useState(() => localStorage.getItem('tym:pin') ?? '')
   const [authed, setAuthed] = useState(false)
-  const [minutes, setMinutes] = useState('8')
+  const [minutes, setMinutes] = useState('10')
   const [msg, setMsg] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -377,7 +395,6 @@ function Controls({ board, onChange }: { board: BoardResp | null; onChange: () =
   }
 
   useEffect(() => { if (pin) send('check') }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (board) setMinutes((m) => m || String(board.timer.durationMs / 60000)) }, [board])
 
   if (!open) {
     return (
@@ -393,7 +410,7 @@ function Controls({ board, onChange }: { board: BoardResp | null; onChange: () =
     <div className="controls">
       <div className="card controls-panel stack" style={{ gap: 10 }}>
         <div className="row between">
-          <b>🎛️ คุมเกม</b>
+          <b className="row" style={{ gap: 6 }}><Settings2 size={16} /> คุมเกม</b>
           <button className="btn ghost sm" onClick={() => setOpen(false)}><X size={16} /></button>
         </div>
         {!authed ? (
@@ -422,7 +439,7 @@ function Controls({ board, onChange }: { board: BoardResp | null; onChange: () =
               </>
             )}
             {phase === 'play' && (
-              <button className="btn bad sm" disabled={busy} onClick={() => confirm('จบช่วงมินิเกมเลยไหม? ทุกคนจะถูกล็อกค่า') && send('endPlay')}><Square size={16} /> จบช่วงเล่น → เทรน</button>
+              <button className="btn bad sm" disabled={busy} onClick={() => confirm('จบช่วงล่าฐานเลยไหม? ทุกคนจะถูกล็อกค่า') && send('endPlay')}><Square size={16} /> จบช่วงเล่น ไปเทรน</button>
             )}
             {phase === 'training' && (
               <button className="btn primary sm" disabled={busy} onClick={() => send('leaderboard')}><Trophy size={16} /> เปิด Leaderboard</button>
@@ -430,6 +447,7 @@ function Controls({ board, onChange }: { board: BoardResp | null; onChange: () =
             {phase === 'leaderboard' && (
               <button className="btn accent sm" disabled={busy} onClick={() => send('reveal')}><Eye size={16} /> เฉลย Test Accuracy</button>
             )}
+            <a className="btn ghost sm" href="/print" target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}><Printer size={14} /> พิมพ์ QR ฐาน</a>
             <button className="btn ghost sm" disabled={busy} onClick={() => confirm('ล้างข้อมูลทั้งหมด กลับไปเริ่มใหม่?') && send('reset')}><RotateCcw size={14} /> รีเซ็ตเกม</button>
           </>
         )}
@@ -438,3 +456,4 @@ function Controls({ board, onChange }: { board: BoardResp | null; onChange: () =
     </div>
   )
 }
+

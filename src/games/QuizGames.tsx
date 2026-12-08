@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Check, X, Timer } from 'lucide-react'
 import { useCountdown, TimeBar } from '../components/common'
-import { ACRONYM_SETS, CLASSIFIER_SETS, DEBUG_SETS, HUMANAI_SETS } from '../content/questions'
+import { BLUR_BANK, DEBUG_BANK } from '../content/questions'
 import { shuffle } from '../lib/api'
+import type { GameInfo } from '../config'
 
 export interface MiniGameProps {
-  setIndex: number
-  seconds: number
+  info: GameInfo
   onDone: (score: number, total: number) => void
 }
 
 type Feedback = null | { correct: boolean }
 
-// ลำดับข้อ + จับเวลา + คะแนน ใช้ร่วมกันทุกเกมแบบตอบทีละข้อ
-function useQuizFlow(total: number, seconds: number, onDone: MiniGameProps['onDone']) {
+// ลำดับข้อ + จับเวลา + คะแนน ใช้ร่วมกันในเกมแบบตอบทีละข้อ
+export function useQuizFlow(total: number, seconds: number, onDone: MiniGameProps['onDone'], feedbackMs = 700, extraPause = false) {
   const [i, setI] = useState(0)
   const [score, setScore] = useState(0)
   const [feedback, setFeedback] = useState<Feedback>(null)
@@ -26,21 +27,23 @@ function useQuizFlow(total: number, seconds: number, onDone: MiniGameProps['onDo
       setFeedback(null)
       if (i + 1 >= total) onDone(scoreRef.current, total)
       else setI(i + 1)
-    }, 700)
+    }, feedbackMs)
   }
-  const left = useCountdown(seconds, i, () => answer(false), feedback !== null)
+  const left = useCountdown(seconds, i, () => answer(false), feedback !== null || extraPause)
   return { i, score, left, feedback, answer }
 }
 
-function QuizHeader({ i, total, score, left, seconds, feedback }: { i: number; total: number; score: number; left: number; seconds: number; feedback: Feedback }) {
+export function QuizHeader({ i, total, score, left, seconds, feedback, label = 'ข้อ' }: { i: number; total: number; score: number; left: number; seconds: number; feedback: Feedback; label?: string }) {
   return (
     <div className="stack" style={{ gap: 8, marginBottom: 14 }}>
       <div className="row between">
-        <span className="pill">ข้อ {i + 1}/{total}</span>
+        <span className="pill">{label} {i + 1}/{total}</span>
         {feedback ? (
-          <span className={`pill ${feedback.correct ? 'good' : 'bad'} pop`}>{feedback.correct ? '✓ ถูก' : '✗ ผิด'}</span>
+          <span className={`pill ${feedback.correct ? 'good' : 'bad'} pop`}>
+            {feedback.correct ? <><Check size={14} /> ถูก</> : <><X size={14} /> ผิด</>}
+          </span>
         ) : (
-          <span className="pill">⏱ {(left / 1000).toFixed(1)} วิ</span>
+          <span className="pill"><Timer size={14} /> {(left / 1000).toFixed(1)} วิ</span>
         )}
         <span className="pill good">ถูก {score}</span>
       </div>
@@ -49,77 +52,33 @@ function QuizHeader({ i, total, score, left, seconds, feedback }: { i: number; t
   )
 }
 
-/* 🔤 Acronym Hell */
-export function AcronymGame({ setIndex, seconds, onDone }: MiniGameProps) {
-  const items = ACRONYM_SETS[setIndex]
-  const q = useQuizFlow(items.length, seconds, onDone)
+/* Blurry Vision */
+export function BlurGame({ info, onDone }: MiniGameProps) {
+  const items = useMemo(() => shuffle(BLUR_BANK).slice(0, info.rounds).map((it) => ({ ...it, shown: shuffle([...it.options]) })), [info.rounds])
+  const q = useQuizFlow(items.length, info.seconds, onDone)
   const item = items[q.i]
-  const tiles = useMemo(() => shuffle([...item.words, ...item.decoys], setIndex * 100 + q.i + 7), [item, setIndex, q.i])
-  const [picked, setPicked] = useState<number[]>([])
-  const [wrongTile, setWrongTile] = useState<number | null>(null)
-  useEffect(() => { setPicked([]); setWrongTile(null) }, [q.i])
-
-  const tap = (idx: number) => {
-    if (q.feedback || picked.includes(idx)) return
-    const expected = item.words[picked.length]
-    if (tiles[idx] !== expected) { setWrongTile(idx); q.answer(false); return }
-    const next = [...picked, idx]
-    setPicked(next)
-    if (next.length === item.words.length) q.answer(true)
-  }
-
-  return (
-    <div>
-      <QuizHeader {...q} total={items.length} seconds={seconds} />
-      <div className="center" style={{ margin: '10px 0 6px' }}>
-        <div style={{ fontSize: '3rem', fontWeight: 700, color: 'var(--primary)', letterSpacing: 4 }}>{item.acronym}</div>
-        <div style={{ minHeight: 30, fontSize: '1.05rem' }}>
-          {picked.map((p) => tiles[p]).join(' ') || <span className="muted">แตะคำเรียงตามลำดับ</span>}
-          {q.feedback && !q.feedback.correct && <div className="muted">เฉลย: {item.words.join(' ')}</div>}
-        </div>
-      </div>
-      <div className="row wrap" style={{ justifyContent: 'center', gap: 8 }}>
-        {tiles.map((t, idx) => (
-          <button
-            key={idx}
-            className={`btn sm ${picked.includes(idx) ? 'good' : ''} ${wrongTile === idx ? 'bad shake' : ''}`}
-            onClick={() => tap(idx)}
-            disabled={picked.includes(idx)}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-/* 🐱 Image Classifier */
-export function ClassifierGame({ setIndex, seconds, onDone }: MiniGameProps) {
-  const items = CLASSIFIER_SETS[setIndex]
-  const q = useQuizFlow(items.length, seconds, onDone)
-  const item = items[q.i]
-  const options = useMemo(() => shuffle([...item.options], setIndex * 50 + q.i + 3), [item, setIndex, q.i])
   const [chosen, setChosen] = useState<string | null>(null)
   useEffect(() => setChosen(null), [q.i])
-  const ratio = q.feedback ? 0 : q.left / (seconds * 1000)
-  const blur = Math.pow(ratio, 0.8) * 26
-  const zoom = 1 + ratio * 2.2
+  const ratio = q.feedback ? 0 : q.left / (info.seconds * 1000)
+  const blur = Math.pow(ratio, 0.8) * 22
+  const zoom = 1 + ratio * 2.4
+  const Icon = item.icon
+  const answerText = item.options[0]
 
   return (
     <div>
-      <QuizHeader {...q} total={items.length} seconds={seconds} />
-      <div style={{ height: 190, borderRadius: 16, overflow: 'hidden', background: '#fff', border: '1px solid var(--border)', display: 'grid', placeItems: 'center', marginBottom: 14 }}>
-        <div style={{ fontSize: '7.5rem', filter: `blur(${blur}px)`, transform: `scale(${zoom}) rotate(${ratio * 25}deg)`, transition: 'filter .1s linear, transform .1s linear', userSelect: 'none' }}>
-          {item.emoji}
+      <QuizHeader {...q} total={items.length} seconds={info.seconds} />
+      <div style={{ height: 200, borderRadius: 16, overflow: 'hidden', background: '#fff', border: '1px solid var(--border)', display: 'grid', placeItems: 'center', marginBottom: 14 }}>
+        <div style={{ filter: `blur(${blur}px)`, transform: `scale(${zoom}) rotate(${ratio * 30}deg)`, transition: 'filter .1s linear, transform .1s linear', color: 'var(--primary)' }}>
+          <Icon size={120} strokeWidth={1.6} />
         </div>
       </div>
       <div className="game-grid">
-        {options.map((o) => (
+        {item.shown.map((o) => (
           <button
             key={o}
-            className={`btn ${q.feedback && o === item.options[0] ? 'good' : ''} ${q.feedback && chosen === o && o !== item.options[0] ? 'bad' : ''}`}
-            onClick={() => { if (!q.feedback) { setChosen(o); q.answer(o === item.options[0]) } }}
+            className={`btn ${q.feedback && o === answerText ? 'good' : ''} ${q.feedback && chosen === o && o !== answerText ? 'bad' : ''}`}
+            onClick={() => { if (!q.feedback) { setChosen(o); q.answer(o === answerText) } }}
           >
             {o}
           </button>
@@ -129,26 +88,7 @@ export function ClassifierGame({ setIndex, seconds, onDone }: MiniGameProps) {
   )
 }
 
-/* 🧠 Human or AI? */
-export function HumanAiGame({ setIndex, seconds, onDone }: MiniGameProps) {
-  const items = HUMANAI_SETS[setIndex]
-  const q = useQuizFlow(items.length, seconds, onDone)
-  const item = items[q.i]
-  return (
-    <div>
-      <QuizHeader {...q} total={items.length} seconds={seconds} />
-      <div className="card" style={{ minHeight: 130, display: 'grid', placeItems: 'center', fontSize: '1.05rem', lineHeight: 1.6, userSelect: 'none', WebkitUserSelect: 'none', marginBottom: 14 }}>
-        “{item.text}”
-      </div>
-      <div className="game-grid">
-        <button className={`btn ${q.feedback && !item.ai ? 'good' : ''}`} style={{ padding: 18, fontSize: '1.1rem' }} onClick={() => q.answer(!item.ai)}>🙋 คนเขียน</button>
-        <button className={`btn ${q.feedback && item.ai ? 'good' : ''}`} style={{ padding: 18, fontSize: '1.1rem' }} onClick={() => q.answer(item.ai)}>🤖 AI เขียน</button>
-      </div>
-    </div>
-  )
-}
-
-/* 🐛 Debug Me: วาดโค้ดลง canvas ให้ก๊อปข้อความไม่ได้ */
+/* Debug Me: วาดโค้ดลง canvas ให้ก๊อปข้อความไม่ได้ */
 function CodeLineCanvas({ text, lineNo }: { text: string; lineNo: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -180,15 +120,15 @@ function CodeLineCanvas({ text, lineNo }: { text: string; lineNo: number }) {
   return <canvas ref={ref} />
 }
 
-export function DebugGame({ setIndex, seconds, onDone }: MiniGameProps) {
-  const items = DEBUG_SETS[setIndex]
-  const q = useQuizFlow(items.length, seconds, onDone)
+export function DebugGame({ info, onDone }: MiniGameProps) {
+  const items = useMemo(() => shuffle(DEBUG_BANK).slice(0, info.rounds), [info.rounds])
+  const q = useQuizFlow(items.length, info.seconds, onDone)
   const item = items[q.i]
   const [chosen, setChosen] = useState<number | null>(null)
   useEffect(() => setChosen(null), [q.i])
   return (
     <div>
-      <QuizHeader {...q} total={items.length} seconds={seconds} />
+      <QuizHeader {...q} total={items.length} seconds={info.seconds} />
       <p className="muted center" style={{ marginBottom: 10 }}>แตะบรรทัดที่ทำให้โค้ดพังหรือได้ผลผิด</p>
       <div className="code-lines" onContextMenu={(e) => e.preventDefault()}>
         {item.code.map((line, idx) => (

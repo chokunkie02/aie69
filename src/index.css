@@ -183,3 +183,23 @@ p { margin: 0; }
 
 .spin { animation: spin 1s linear infinite; color: var(--accent); }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+.logo-badge { width: 64px; height: 64px; margin: 0 auto 10px; border-radius: 20px; background: var(--primary); color: #fff; display: grid; place-items: center; box-shadow: var(--shadow); }
+.code-input { text-align: center; font-size: 1.6rem; letter-spacing: 10px; font-variant-numeric: tabular-nums; }
+.station-code { font-size: 4.6rem; font-weight: 700; letter-spacing: 14px; color: var(--primary); font-variant-numeric: tabular-nums; margin: 6px 0 2px; padding-left: 14px; }
+.game-card:disabled { cursor: default; }
+
+/* หน้าพิมพ์ QR */
+.print-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+.print-card { background: #fff; border: 2px dashed var(--accent); border-radius: 18px; padding: 22px; text-align: center; break-inside: avoid; }
+@media print {
+  .no-print { display: none !important; }
+  body, html { background: #fff; }
+  .app.wide { padding: 0; }
+  .print-card { page-break-inside: avoid; }
+}
+
+.legend-box { width: 14px; height: 14px; border-radius: 4px; background: var(--bg); border: 2px solid var(--border); display: inline-grid; place-items: center; color: #c4b5a3; }
+.legend-box.big { width: 38px; height: 38px; border-radius: 10px; }
+.legend-box.found { background: #fbf1e2; border-color: var(--accent); color: var(--primary); }
+.legend-box.passed { background: var(--good-soft); border-color: var(--good); color: var(--good); }

@@ -1,4 +1,9 @@
 // ───────────── ตั้งค่าเกม (แก้ที่นี่ที่เดียว) ─────────────
+// หมายเหตุ: รหัส 4 หลักและลิงก์ของฐาน QR อยู่ที่ api/game.ts (ฝั่งเซิร์ฟเวอร์ น้องแอบดูไม่ได้)
+import {
+  Bug, ScanEye, Camera, BrainCircuit, PackageSearch, Images, Sun, Tag, Timer,
+  type LucideIcon,
+} from 'lucide-react'
 
 export const GAME_TITLE = 'TRAIN YOUR MODEL'
 export const GAME_SUBTITLE = 'จูนโมเดลให้เก่งที่สุดก่อนหมดเวลา'
@@ -9,15 +14,15 @@ export const SCENARIO = {
   story:
     'อุทยานแห่งชาติจะติดกล้อง AI ที่ทางเข้า เพื่อแยกสัตว์ป่าและยานพาหนะ 10 ประเภท (เครื่องบิน รถยนต์ นก แมว กวาง หมา กบ ม้า เรือ รถบรรทุก) ให้ได้แม่นที่สุด',
   facts: [
-    { icon: '🖼️', text: 'มีรูปให้เทรนแค่ 5,000 รูป' },
-    { icon: '☀️', text: 'ทุกรูปถ่ายตอนกลางวัน แต่กล้องจริงต้องใช้ทั้งกลางคืนและวันที่ฝนตก' },
-    { icon: '🏷️', text: 'นักศึกษาฝึกงานติด label ผิดไปประมาณ 15%' },
-    { icon: '⏱️', text: 'งบ GPU มี 3 ชั่วโมง เทรน 1 epoch ใช้ 6 นาที ถ้าเกินงบหัวหน้าจะตัดคะแนน' },
-  ],
+    { icon: Images, text: 'มีรูปให้เทรนแค่ 5,000 รูป' },
+    { icon: Sun, text: 'ทุกรูปถ่ายตอนกลางวัน แต่กล้องจริงต้องใช้ทั้งกลางคืนและวันที่ฝนตก' },
+    { icon: Tag, text: 'นักศึกษาฝึกงานติด label ผิดไปประมาณ 15%' },
+    { icon: Timer, text: 'งบ GPU มี 3 ชั่วโมง เทรน 1 epoch ใช้ 6 นาที ถ้าเกินงบหัวหน้าจะตัดคะแนน' },
+  ] as { icon: LucideIcon; text: string }[],
 }
 
 export type ParamKey = 'epochs' | 'lr' | 'optimizer' | 'aug' | 'dropout'
-export type GameKey = 'gradient' | 'acronym' | 'classifier' | 'humanai' | 'debug'
+export type GameKey = 'debug' | 'blur' | 'photo' | 'memory' | 'drawer'
 
 export interface Config {
   epochs: number
@@ -30,25 +35,26 @@ export interface Config {
 export const DEFAULT_CONFIG: Config = { epochs: 5, lr: 0.1, optimizer: 'SGD', aug: false, dropout: 0 }
 
 export const PICK_SECONDS = 10
-export const MAX_ATTEMPTS = 5
-export const PASS_SCORE = 4 // ถูก 4 ใน 5 ข้อ
 
 export interface GameInfo {
   key: GameKey
   param: ParamKey
-  emoji: string
+  kind: 'minigame' | 'task' // task = ภารกิจในโลกจริง พี่สตาฟให้รหัส
+  icon: LucideIcon
   name: string
   paramName: string
   desc: string
-  secondsPerItem: number
+  rounds: number // จำนวนข้อ/รอบต่อการเล่น 1 ครั้ง
+  pass: number // ต้องถูกกี่ข้อถึงผ่าน
+  seconds: number // เวลาต่อข้อ/รอบ
 }
 
 export const GAMES: GameInfo[] = [
-  { key: 'gradient', param: 'lr', emoji: '🎯', name: 'Gradient Descent', paramName: 'Learning Rate', desc: 'หาจุดต่ำสุดของกราฟที่มองไม่เห็น ให้ได้ใน 5 ครั้ง', secondsPerItem: 40 },
-  { key: 'acronym', param: 'optimizer', emoji: '🔤', name: 'Acronym Hell', paramName: 'Optimizer', desc: 'แตะคำมาเรียงเป็นชื่อเต็มของตัวย่อ', secondsPerItem: 9 },
-  { key: 'classifier', param: 'aug', emoji: '🐱', name: 'Image Classifier', paramName: 'Data Augmentation', desc: 'ภาพค่อยๆ ชัดขึ้น ทายให้ถูกก่อนหมดเวลา', secondsPerItem: 6 },
-  { key: 'humanai', param: 'dropout', emoji: '🧠', name: 'Human or AI?', paramName: 'Dropout', desc: 'ข้อความนี้คนเขียนหรือ AI เขียน', secondsPerItem: 6 },
-  { key: 'debug', param: 'epochs', emoji: '🐛', name: 'Debug Me', paramName: 'Epochs', desc: 'แตะบรรทัดที่มีบั๊ก', secondsPerItem: 14 },
+  { key: 'debug', kind: 'minigame', param: 'epochs', icon: Bug, name: 'Debug Me', paramName: 'Epochs', desc: 'แตะบรรทัดที่มีบั๊ก', rounds: 5, pass: 4, seconds: 14 },
+  { key: 'blur', kind: 'minigame', param: 'aug', icon: ScanEye, name: 'Blurry Vision', paramName: 'Data Augmentation', desc: 'ภาพค่อยๆ ชัดขึ้น ทายให้ถูกก่อนหมดเวลา', rounds: 5, pass: 4, seconds: 6 },
+  { key: 'photo', kind: 'task', param: 'lr', icon: Camera, name: 'Photo Mission', paramName: 'Learning Rate', desc: 'ถ่ายรูปคู่กับพี่ peeranatz แล้วเอารูปไปให้พี่สตาฟดู พี่สตาฟจะบอกรหัส', rounds: 1, pass: 1, seconds: 0 },
+  { key: 'memory', kind: 'minigame', param: 'dropout', icon: BrainCircuit, name: 'Neuron Memory', paramName: 'Dropout', desc: 'จำลำดับนิวรอนที่สว่าง แล้วแตะตามให้ถูก', rounds: 5, pass: 3, seconds: 10 },
+  { key: 'drawer', kind: 'task', param: 'optimizer', icon: PackageSearch, name: 'Drawer Hunt', paramName: 'Optimizer', desc: 'หาของในลิ้นชักให้เจอ (แต่ละคนได้ไม่เหมือนกัน) แล้วเอาไปให้พี่สตาฟดู พี่สตาฟจะบอกรหัส', rounds: 1, pass: 1, seconds: 0 },
 ]
 
 export const PARAM_INFO: Record<ParamKey, { name: string; hint: string }> = {
@@ -82,18 +88,4 @@ export const EXPLANATIONS: { param: ParamKey; best: string; why: string }[] = [
   { param: 'optimizer', best: 'Adam (RMSprop ใกล้เคียง)', why: 'ปรับขนาดก้าวให้เองทีละน้ำหนัก เทรนเร็วกว่า SGD ในงบเวลาที่จำกัด' },
   { param: 'aug', best: 'เปิด', why: 'รูปเทรนมีแต่กลางวัน แต่ใช้งานจริงมีกลางคืน/ฝนตก ต้องปรับแสงและใส่ noise ให้โมเดลชินไว้ก่อน ไม่งั้นร่วงตอน test' },
   { param: 'dropout', best: '0.5', why: 'รูปน้อยและ label ผิด 15% โมเดลจะพยายามท่องจำ label ผิดๆ dropout ช่วยกัน แต่ 0.8 มากไปจนเรียนไม่ได้' },
-]
-
-// "รูปทดสอบ" ที่โชว์ตอนเฉลย (ใช้อีโมจิแทนรูป CIFAR-10)
-export const CLASSES = [
-  { th: 'เครื่องบิน', emoji: '✈️' },
-  { th: 'รถยนต์', emoji: '🚗' },
-  { th: 'นก', emoji: '🐦' },
-  { th: 'แมว', emoji: '🐱' },
-  { th: 'กวาง', emoji: '🦌' },
-  { th: 'หมา', emoji: '🐶' },
-  { th: 'กบ', emoji: '🐸' },
-  { th: 'ม้า', emoji: '🐴' },
-  { th: 'เรือ', emoji: '🚢' },
-  { th: 'รถบรรทุก', emoji: '🚚' },
 ]

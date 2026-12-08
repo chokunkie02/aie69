@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ClipboardList } from 'lucide-react'
 import { SCENARIO } from '../config'
 import type { CurvePoint } from '../lib/api'
 
@@ -34,11 +35,11 @@ export function TimeBar({ leftMs, totalMs }: { leftMs: number; totalMs: number }
 export function ScenarioCard({ compact = false }: { compact?: boolean }) {
   return (
     <div className="card">
-      <div className="card-title">📋 โจทย์: {SCENARIO.title}</div>
+      <div className="card-title"><ClipboardList size={18} /> โจทย์: {SCENARIO.title}</div>
       {!compact && <p style={{ fontSize: '0.92rem', marginBottom: 8 }}>{SCENARIO.story}</p>}
       {SCENARIO.facts.map((f) => (
         <div className="scenario-fact" key={f.text}>
-          <span className="ic">{f.icon}</span>
+          <span className="ic"><f.icon size={18} color="#c49a6c" /></span>
           <span>{f.text}</span>
         </div>
       ))}

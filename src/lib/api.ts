@@ -4,7 +4,7 @@ import type { Config, GameKey } from '../config'
 export type Phase = 'lobby' | 'play' | 'training' | 'leaderboard' | 'reveal'
 
 export interface Timer { durationMs: number; endsAt: number | null; remainingMs: number; running: boolean }
-export interface GameProgress { attempts: number; passed: boolean; pickDeadline?: number; picked?: boolean }
+export interface GameProgress { found: boolean; attempts: number; passed: boolean; pickDeadline?: number; picked?: boolean }
 export interface CurvePoint { epoch: number; trainAcc: number; valAcc: number; trainLoss: number | null; valLoss: number | null }
 
 export interface Me {
@@ -12,6 +12,7 @@ export interface Me {
   name: string
   games: Record<GameKey, GameProgress>
   config: Partial<Config>
+  drawerItem: string | null
   finalConfig: Config
   result: null | {
     diverged: boolean
@@ -30,8 +31,9 @@ export interface BoardRow {
   id: string
   name: string
   joinedAt: number
+  found: number
   unlocked: number
-  games: Record<GameKey, { attempts: number; passed: boolean; picked: boolean }>
+  games: Record<GameKey, { found: boolean; attempts: number; passed: boolean; picked: boolean }>
   attemptsUsed: number
   lastActionAt: number
   config: Config | null

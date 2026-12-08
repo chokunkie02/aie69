@@ -1,29 +1,31 @@
 import { useEffect, useState } from 'react'
-import { Lock, CheckCircle2, Loader2 } from 'lucide-react'
 import {
-  DEFAULT_CONFIG, GAMES, GAME_SUBTITLE, GAME_TITLE, MAX_ATTEMPTS, PARAM_INFO, PASS_SCORE,
+  Lock, CheckCircle2, Loader2, User, Timer, Hourglass, Gamepad2, Settings2, Flame, Target, Moon, BookOpen,
+  Coins, Zap, PartyPopper, Frown, QrCode, Bot, AlertTriangle, Monitor, RotateCcw,
+} from 'lucide-react'
+import {
+  DEFAULT_CONFIG, GAMES, GAME_SUBTITLE, GAME_TITLE, PARAM_INFO,
   formatParam, type GameInfo, type ParamKey,
 } from '../config'
 import { apiGet, apiPost, fmtTime, pct, timerLeft, useNow, usePoll, type Me, type StateResp } from '../lib/api'
 import { ScenarioCard, TrainChart, ChartLegend } from '../components/common'
 import { PickParam } from './PickParam'
-import { AcronymGame, ClassifierGame, DebugGame, HumanAiGame, type MiniGameProps } from '../games/QuizGames'
-import { GradientGame } from '../games/GradientGame'
+import { BlurGame, DebugGame, type MiniGameProps } from '../games/QuizGames'
+import { MemoryGame } from '../games/NewGames'
 
 const PID_KEY = 'tym:pid'
 
 const GAME_COMPONENTS: Record<string, (p: MiniGameProps) => React.ReactElement> = {
-  gradient: GradientGame,
-  acronym: AcronymGame,
-  classifier: ClassifierGame,
-  humanai: HumanAiGame,
   debug: DebugGame,
+  blur: BlurGame,
+  memory: MemoryGame,
 }
 
 type Active =
-  | { stage: 'playing'; game: GameInfo; setIndex: number }
-  | { stage: 'result'; game: GameInfo; score: number; total: number; passed: boolean }
+  | { stage: 'playing'; game: GameInfo; round: number }
+  | { stage: 'result'; game: GameInfo; score: number; total: number }
   | { stage: 'pick'; game: GameInfo }
+  | { stage: 'task'; game: GameInfo }
 
 export default function PlayerApp() {
   const [pid, setPid] = useState<string | null>(() => localStorage.getItem(PID_KEY))
@@ -36,16 +38,12 @@ export default function PlayerApp() {
     if (pid && state && state.forPid === pid && !state.me) { localStorage.removeItem(PID_KEY); setPid(null) }
   }, [pid, state])
 
-  if (!state) {
+  if (!state || (pid && state.forPid !== pid)) {
     return (
       <div className="app center" style={{ paddingTop: 120 }}>
         <Loader2 className="spin" /> <p className="muted">{poll.error ?? 'กำลังโหลด...'}</p>
       </div>
     )
-  }
-
-  if (pid && state.forPid !== pid) {
-    return <div className="app center" style={{ paddingTop: 120 }}><Loader2 className="spin" /></div>
   }
 
   if (!pid || !state.me) {
@@ -60,8 +58,8 @@ export default function PlayerApp() {
       <header className="header" style={{ marginBottom: 14 }}>
         <h1 className="title" style={{ fontSize: '1.4rem' }}>{GAME_TITLE}</h1>
         <div className="row" style={{ justifyContent: 'center', marginTop: 6, gap: 8 }}>
-          <span className="pill">👤 {me.name}</span>
-          {state.phase === 'play' && <span className={`pill ${left < 60_000 ? 'bad' : ''}`}>⏱ {fmtTime(left)}</span>}
+          <span className="pill"><User size={14} /> {me.name}</span>
+          {state.phase === 'play' && <span className={`pill ${left < 60_000 ? 'bad' : ''}`}><Timer size={14} /> {fmtTime(left)}</span>}
         </div>
       </header>
       {state.phase === 'lobby' && <Lobby />}
@@ -69,7 +67,7 @@ export default function PlayerApp() {
       {state.phase === 'training' && <Training me={me} />}
       {state.phase === 'leaderboard' && <Results me={me} reveal={false} />}
       {state.phase === 'reveal' && <Results me={me} reveal />}
-      {poll.error && <p className="error" style={{ marginTop: 12 }}>⚠️ {poll.error}</p>}
+      {poll.error && <p className="error" style={{ marginTop: 12 }}><AlertTriangle size={14} style={{ verticalAlign: -2 }} /> {poll.error}</p>}
     </div>
   )
 }
@@ -94,13 +92,13 @@ function Join({ phase, onJoined }: { phase: string; onJoined: (pid: string) => v
   return (
     <div className="app" style={{ paddingTop: 60 }}>
       <header className="header">
-        <div style={{ fontSize: '3rem' }}>🤖</div>
+        <div className="logo-badge"><Bot size={34} /></div>
         <h1 className="title">{GAME_TITLE}</h1>
         <p className="subtitle">{GAME_SUBTITLE}</p>
       </header>
       <div className="card stack">
         {closed ? (
-          <p className="center">เกมรอบนี้ปิดรับผู้เล่นแล้ว 🙏</p>
+          <p className="center">เกมรอบนี้ปิดรับผู้เล่นแล้ว</p>
         ) : (
           <>
             <label className="muted">ชื่อเล่นของน้อง</label>
@@ -118,11 +116,52 @@ function Lobby() {
   return (
     <div className="stack fade-in">
       <div className="card center">
-        <div style={{ fontSize: '2.4rem' }}>⏳</div>
+        <Hourglass size={36} color="#c49a6c" />
         <h3 style={{ marginTop: 6 }}>เข้าเกมแล้ว รอพี่กดเริ่มนะ</h3>
-        <p className="muted" style={{ marginTop: 6 }}>ระหว่างรอ อ่านโจทย์ให้ดี ข้อมูลในโจทย์คือคำใบ้ว่าควรตั้งค่ายังไง</p>
+        <p className="muted" style={{ marginTop: 6 }}>
+          พอเริ่มแล้ว ให้เดินหา QR ทั้ง 5 ฐาน สแกนแล้วจะได้รหัส 4 หลัก เอามาใส่ในหน้านี้เพื่อปลดล็อกมินิเกม
+        </p>
       </div>
       <ScenarioCard />
+    </div>
+  )
+}
+
+/* ───────────── ช่องใส่รหัสจากฐาน QR ───────────── */
+
+function CodeEntry({ pid, onUnlocked }: { pid: string; onUnlocked: (me: Me, game: string, already: boolean) => void }) {
+  const [code, setCode] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const submit = async () => {
+    if (code.length !== 4 || busy) return
+    setBusy(true); setErr(null)
+    try {
+      const r = await apiPost<{ me: Me; game: string; already: boolean }>('code', { pid, code })
+      setCode('')
+      onUnlocked(r.me, r.game, r.already)
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'ใส่รหัสไม่สำเร็จ')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="card">
+      <div className="card-title"><QrCode size={18} /> ใส่รหัสจากฐาน QR</div>
+      <div className="row">
+        <input
+          className="input code-input"
+          inputMode="numeric"
+          pattern="[0-9]*"
+          placeholder="0000"
+          value={code}
+          onChange={(e) => { setCode(e.target.value.replace(/\D/g, '').slice(0, 4)); setErr(null) }}
+          onKeyDown={(e) => e.key === 'Enter' && submit()}
+        />
+        <button className="btn primary" style={{ whiteSpace: 'nowrap' }} disabled={code.length !== 4 || busy} onClick={submit}>ปลดล็อก</button>
+      </div>
+      {err && <p className="error" style={{ marginTop: 8 }}>{err}</p>}
     </div>
   )
 }
@@ -133,6 +172,7 @@ function PlayPhase({ me, pid, onMe }: { me: Me; pid: string; onMe: (m: Me) => vo
   const [active, setActive] = useState<Active | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
 
   // ถ้ารีเฟรชตอนกำลังตั้งค่า: ยังอยู่ในเวลา → กลับไปหน้าตั้งค่า, เลยเวลา → ส่งว่าหมดเวลา
   useEffect(() => {
@@ -150,11 +190,11 @@ function PlayPhase({ me, pid, onMe }: { me: Me; pid: string; onMe: (m: Me) => vo
 
   const start = async (g: GameInfo) => {
     if (busy) return
-    setBusy(true); setErr(null)
+    setBusy(true); setErr(null); setNotice(null)
     try {
-      const r = await apiPost<{ setIndex: number; me: Me }>('start', { pid, game: g.key })
+      const r = await apiPost<{ round: number; me: Me }>('start', { pid, game: g.key })
       onMe(r.me)
-      setActive({ stage: 'playing', game: g, setIndex: r.setIndex })
+      setActive({ stage: 'playing', game: g, round: r.round })
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'เริ่มเกมไม่ได้')
     } finally {
@@ -163,7 +203,7 @@ function PlayPhase({ me, pid, onMe }: { me: Me; pid: string; onMe: (m: Me) => vo
   }
 
   const finishGame = async (g: GameInfo, score: number, total: number) => {
-    const passed = g.key === 'gradient' ? score >= 1 : score >= PASS_SCORE
+    const passed = score >= g.pass
     try {
       const r = await apiPost<{ me: Me }>('result', { pid, game: g.key, passed })
       onMe(r.me)
@@ -171,7 +211,7 @@ function PlayPhase({ me, pid, onMe }: { me: Me; pid: string; onMe: (m: Me) => vo
       setErr(e instanceof Error ? e.message : 'ส่งผลไม่ได้')
     }
     // ผ่านแล้วเข้าหน้าตั้งค่าทันที เพราะเวลา 10 วินาทีเริ่มนับแล้ว
-    setActive(passed ? { stage: 'pick', game: g } : { stage: 'result', game: g, score, total, passed })
+    setActive(passed ? { stage: 'pick', game: g } : { stage: 'result', game: g, score, total })
   }
 
   const pick = async (g: GameInfo, value: number | string | boolean | null) => {
@@ -186,39 +226,38 @@ function PlayPhase({ me, pid, onMe }: { me: Me; pid: string; onMe: (m: Me) => vo
 
   if (active?.stage === 'playing') {
     const Comp = GAME_COMPONENTS[active.game.key]
+    const Icon = active.game.icon
     return (
       <div className="card fade-in">
-        <div className="card-title" style={{ justifyContent: 'center' }}>{active.game.emoji} {active.game.name}</div>
-        <Comp key={`${active.game.key}-${active.setIndex}`} setIndex={active.setIndex} seconds={active.game.secondsPerItem} onDone={(s, t) => finishGame(active.game, s, t)} />
+        <div className="card-title" style={{ justifyContent: 'center' }}><Icon size={18} /> {active.game.name}</div>
+        <Comp key={`${active.game.key}-${active.round}`} info={active.game} onDone={(s, t) => finishGame(active.game, s, t)} />
       </div>
     )
   }
 
   if (active?.stage === 'result') {
     const g = active.game
-    const prog = me.games[g.key]
-    const remaining = MAX_ATTEMPTS - prog.attempts
     return (
       <div className="card center pop stack">
-        <div style={{ fontSize: '3rem' }}>{active.passed ? '🎉' : '😢'}</div>
-        <h2>{active.passed ? 'ผ่าน!' : 'ยังไม่ผ่าน'}</h2>
-        <p className="muted">
-          {g.key === 'gradient' ? (active.passed ? 'หาจุดต่ำสุดเจอ' : 'หาจุดต่ำสุดไม่เจอ') : `ถูก ${active.score}/${active.total} ข้อ (ต้องถูก ${PASS_SCORE} ข้อ)`}
-        </p>
-        {active.passed ? (
-          <button className="btn primary block" onClick={() => setActive({ stage: 'pick', game: g })}>ไปตั้งค่า {g.paramName} →</button>
-        ) : remaining > 0 ? (
-          <>
-            <button className="btn primary block" disabled={busy} onClick={() => start(g)}>ลองใหม่ (เหลือโจทย์ {remaining} ชุด)</button>
-            <button className="btn ghost block" onClick={() => setActive(null)}>กลับไปเลือกเกมอื่น</button>
-          </>
-        ) : (
-          <>
-            <p className="error">ใช้โจทย์ครบ 5 ชุดแล้ว {g.paramName} จะใช้ค่าเริ่มต้น</p>
-            <button className="btn block" onClick={() => setActive(null)}>กลับ</button>
-          </>
-        )}
+        <Frown size={48} color="#b5574b" style={{ margin: '0 auto' }} />
+        <h2>ยังไม่ผ่าน</h2>
+        <p className="muted">ได้ {active.score}/{active.total} (ต้องได้ {g.pass})</p>
+        <button className="btn primary block" disabled={busy} onClick={() => start(g)}><RotateCcw size={16} /> เล่นอีกรอบ</button>
+        <button className="btn ghost block" onClick={() => setActive(null)}>กลับไปเลือกเกม</button>
+        {err && <p className="error">{err}</p>}
       </div>
+    )
+  }
+
+  if (active?.stage === 'task') {
+    return (
+      <TaskMission
+        game={active.game}
+        pid={pid}
+        drawerItem={me.drawerItem}
+        onBack={() => setActive(null)}
+        onPassed={(m) => { onMe(m); setActive({ stage: 'pick', game: active.game }) }}
+      />
     )
   }
 
@@ -226,40 +265,49 @@ function PlayPhase({ me, pid, onMe }: { me: Me; pid: string; onMe: (m: Me) => vo
     return <PickParam param={active.game.param} onSubmit={(v) => pick(active.game, v)} />
   }
 
-  const done = GAMES.filter((g) => me.games[g.key].picked || (!me.games[g.key].passed && me.games[g.key].attempts >= MAX_ATTEMPTS)).length
+  const found = GAMES.filter((g) => me.games[g.key].found).length
+  const done = GAMES.filter((g) => me.games[g.key].picked).length
 
   return (
     <div className="stack fade-in">
+      <CodeEntry
+        pid={pid}
+        onUnlocked={(m, game, already) => {
+          onMe(m)
+          const g = GAMES.find((x) => x.key === game)
+          setNotice(g ? (already ? `ใส่รหัส ${g.name} ไปแล้ว` : `ปลดล็อก ${g.name} แล้ว เลือกเล่นได้เลย`) : null)
+        }}
+      />
+      {notice && <div className="card center pop" style={{ background: 'var(--good-soft)', borderColor: 'var(--good)', color: 'var(--good)', padding: 12 }}><PartyPopper size={16} style={{ verticalAlign: -3 }} /> {notice}</div>}
       <div className="card">
         <div className="row between" style={{ marginBottom: 10 }}>
-          <span className="card-title" style={{ margin: 0 }}>🎮 เลือกมินิเกม</span>
-          <span className="pill">{done}/5</span>
+          <span className="card-title" style={{ margin: 0 }}><Gamepad2 size={18} /> มินิเกม</span>
+          <span className="pill">เจอฐาน {found}/5 · ตั้งค่าแล้ว {done}/5</span>
         </div>
-        <p className="muted" style={{ marginBottom: 12 }}>ผ่านเกมเพื่อปลดล็อกสิทธิ์ตั้งค่า ไม่ผ่าน = ใช้ค่าเริ่มต้นแย่ๆ</p>
+        <p className="muted" style={{ marginBottom: 12 }}>มินิเกมเล่นซ้ำได้ไม่จำกัดจนกว่าจะผ่าน ภารกิจให้พี่สตาฟดูแล้วรับรหัส ผ่านแล้วได้ตั้งค่า 1 ครั้ง ไม่ได้ตั้ง = ใช้ค่าเริ่มต้นแย่ๆ</p>
         <div className="game-grid">
-          {GAMES.map((g) => {
+          {GAMES.map((g, idx) => {
             const p = me.games[g.key]
-            const lockedOut = !p.passed && p.attempts >= MAX_ATTEMPTS
-            const picked = p.picked
+            const Icon = g.icon
             const value = me.config[g.param as keyof typeof me.config]
             return (
               <button
                 key={g.key}
-                className={`game-card ${picked ? 'done' : ''} ${lockedOut ? 'locked' : ''}`}
-                disabled={picked || lockedOut || busy}
-                onClick={() => start(g)}
-                style={g.key === 'debug' ? { gridColumn: '1 / -1' } : undefined}
+                className={`game-card ${p.picked ? 'done' : ''} ${!p.found ? 'locked' : ''}`}
+                disabled={!p.found || p.picked || busy}
+                onClick={() => (g.kind === 'task' ? setActive({ stage: 'task', game: g }) : start(g))}
+                style={idx === GAMES.length - 1 ? { gridColumn: '1 / -1' } : undefined}
               >
-                <span className="emoji">{g.emoji}</span>
-                <span className="gname">{g.name}</span>
+                {p.found ? <Icon size={30} color="#8b6b4a" /> : <Lock size={30} color="#c4b5a3" />}
+                <span className="gname">{p.found ? g.name : 'ยังไม่เจอฐาน'}</span>
                 <span className="gparam">ปลดล็อก: {g.paramName}</span>
-                {picked && (
+                {p.picked && (
                   <span className="pill good" style={{ marginTop: 4 }}>
                     <CheckCircle2 size={14} /> {value !== undefined ? formatParam(g.param, { ...DEFAULT_CONFIG, ...me.config }) : 'หมดเวลา (ค่าเริ่มต้น)'}
                   </span>
                 )}
-                {lockedOut && <span className="pill bad" style={{ marginTop: 4 }}><Lock size={12} /> หมดสิทธิ์</span>}
-                {!picked && !lockedOut && p.attempts > 0 && <span className="muted" style={{ fontSize: '0.75rem' }}>ใช้ไป {p.attempts}/5 ชุด</span>}
+                {p.found && !p.picked && g.kind === 'task' && <span className="muted" style={{ fontSize: '0.75rem' }}>ภารกิจ: ให้พี่สตาฟดู</span>}
+                {p.found && !p.picked && g.kind === 'minigame' && p.attempts > 0 && <span className="muted" style={{ fontSize: '0.75rem' }}>เล่นไป {p.attempts} รอบ</span>}
               </button>
             )
           })}
@@ -268,7 +316,63 @@ function PlayPhase({ me, pid, onMe }: { me: Me; pid: string; onMe: (m: Me) => vo
       </div>
       <ConfigCard me={me} />
       <ScenarioCard compact />
-      {done === 5 && <div className="card center pop">✅ ตั้งค่าครบแล้ว รอหมดเวลาแล้วโมเดลจะเริ่มเทรน</div>}
+      {done === 5 && <div className="card center pop"><CheckCircle2 size={16} style={{ verticalAlign: -3 }} /> ตั้งค่าครบแล้ว รอหมดเวลาแล้วโมเดลจะเริ่มเทรน</div>}
+    </div>
+  )
+}
+
+/* ───────────── ภารกิจในโลกจริง: พี่สตาฟเป็นคนให้รหัส ───────────── */
+
+function TaskMission({ game, pid, drawerItem, onBack, onPassed }: { game: GameInfo; pid: string; drawerItem: string | null; onBack: () => void; onPassed: (me: Me) => void }) {
+  const [code, setCode] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const Icon = game.icon
+  const submit = async () => {
+    if (code.length !== 4 || busy) return
+    setBusy(true); setErr(null)
+    try {
+      const r = await apiPost<{ me: Me }>('task', { pid, game: game.key, code })
+      onPassed(r.me)
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'ใส่รหัสไม่สำเร็จ')
+      setCode('')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="card fade-in stack">
+      <div className="center">
+        <div className="logo-badge"><Icon size={34} /></div>
+        <h2 style={{ color: 'var(--primary)' }}>{game.name}</h2>
+        <p className="muted" style={{ marginTop: 4 }}>ปลดล็อก: {game.paramName}</p>
+      </div>
+      {game.key === 'drawer' && (
+        <div className="card center" style={{ background: '#fbf1e2', borderColor: 'var(--accent)', boxShadow: 'none' }}>
+          <p className="muted">ของที่น้องต้องหาในลิ้นชัก</p>
+          <div style={{ fontSize: '1.6rem', fontWeight: 600, color: 'var(--primary)', marginTop: 4 }}>{drawerItem ?? '-'}</div>
+        </div>
+      )}
+      <p style={{ lineHeight: 1.7 }}>{game.desc}</p>
+      <div>
+        <label className="muted">รหัสจากพี่สตาฟ</label>
+        <div className="row" style={{ marginTop: 6 }}>
+          <input
+            className="input code-input"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            placeholder="0000"
+            value={code}
+            onChange={(e) => { setCode(e.target.value.replace(/\D/g, '').slice(0, 4)); setErr(null) }}
+            onKeyDown={(e) => e.key === 'Enter' && submit()}
+          />
+          <button className="btn primary" style={{ whiteSpace: 'nowrap' }} disabled={code.length !== 4 || busy} onClick={submit}>ยืนยัน</button>
+        </div>
+        {err && <p className="error" style={{ marginTop: 8 }}>{err}</p>}
+      </div>
+      <p className="muted" style={{ fontSize: '0.85rem' }}>พอใส่รหัสถูก จะมีเวลา 10 วินาทีให้ตั้งค่าทันที เตรียมคิดไว้ก่อนนะ</p>
+      <button className="btn ghost block" onClick={onBack}>กลับไปเลือกเกม</button>
     </div>
   )
 }
@@ -277,7 +381,7 @@ function ConfigCard({ me }: { me: Me }) {
   const c = { ...DEFAULT_CONFIG, ...me.config }
   return (
     <div className="card">
-      <div className="card-title">⚙️ ค่าของโมเดลตอนนี้</div>
+      <div className="card-title"><Settings2 size={18} /> ค่าของโมเดลตอนนี้</div>
       {(Object.keys(PARAM_INFO) as ParamKey[]).map((k) => {
         const set = me.config[k] !== undefined
         return (
@@ -314,13 +418,13 @@ function Training({ me }: { me: Me }) {
     <div className="stack fade-in">
       <div className="card">
         <div className="row between" style={{ marginBottom: 8 }}>
-          <span className="card-title" style={{ margin: 0 }}>🔥 กำลังเทรน...</span>
+          <span className="card-title" style={{ margin: 0 }}><Flame size={18} /> กำลังเทรน...</span>
           <span className="pill">Epoch {Math.min(upto, r.curve.length)}/{r.curve.length}</span>
         </div>
         <TrainChart curve={r.curve} upto={upto} />
         <ChartLegend />
         <div className="row between" style={{ marginTop: 10 }}>
-          <span>Train loss: <b>{cur?.trainLoss == null ? 'NaN 💥' : cur.trainLoss.toFixed(3)}</b></span>
+          <span>Train loss: <b>{cur?.trainLoss == null ? 'NaN' : cur.trainLoss.toFixed(3)}</b></span>
           <span>Val acc: <b>{pct(cur?.valAcc)}</b></span>
         </div>
       </div>
@@ -328,7 +432,7 @@ function Training({ me }: { me: Me }) {
         <div className="card center pop">
           {r.diverged ? (
             <>
-              <div style={{ fontSize: '2.5rem' }}>💥</div>
+              <Zap size={40} color="#b5574b" />
               <h3>Loss ระเบิดเป็น NaN!</h3>
               <p className="muted">Learning rate สูงเกินไปสำหรับ optimizer นี้</p>
             </>
@@ -338,7 +442,7 @@ function Training({ me }: { me: Me }) {
               <div className="big-timer">{pct(r.val)}</div>
             </>
           )}
-          <p className="muted" style={{ marginTop: 8 }}>ดูอันดับบนจอใหญ่ได้เลย 👀</p>
+          <p className="muted" style={{ marginTop: 8 }}><Monitor size={14} style={{ verticalAlign: -2 }} /> ดูอันดับบนจอใหญ่ได้เลย</p>
         </div>
       )}
       <ConfigCard me={me} />
@@ -356,13 +460,13 @@ function Results({ me, reveal }: { me: Me; reveal: boolean }) {
         <div className="big-timer">{pct(r.val)}</div>
         {reveal && r.test !== undefined ? (
           <>
-            <p className="muted" style={{ marginTop: 12 }}>🎯 Test Accuracy (ของจริง)</p>
+            <p className="muted" style={{ marginTop: 12 }}><Target size={14} style={{ verticalAlign: -2 }} /> Test Accuracy (ของจริง)</p>
             <div className="big-timer" style={{ color: r.test < r.val - 0.05 ? 'var(--bad)' : 'var(--good)' }}>{pct(r.test)}</div>
-            <div className="stack" style={{ gap: 4, marginTop: 10, fontSize: '0.9rem' }}>
-              {(r.shiftPenalty ?? 0) > 0.05 && <span className="pill bad">🌙 ไม่เปิด Augmentation เจอรูปกลางคืนแล้วร่วง</span>}
-              {(r.overfit ?? 0) > 0.01 && <span className="pill bad">📚 Overfit: จำข้อมูลเทรนมากเกินไป</span>}
-              {(r.budgetPenalty ?? 0) > 0 && <span className="pill bad">💸 เกินงบ GPU โดนหัก {pct(r.budgetPenalty)}</span>}
-              {r.diverged && <span className="pill bad">💥 Learning rate สูงไป โมเดลพัง</span>}
+            <div className="stack" style={{ gap: 4, marginTop: 10, fontSize: '0.9rem', alignItems: 'center' }}>
+              {(r.shiftPenalty ?? 0) > 0.05 && <span className="pill bad"><Moon size={14} /> ไม่เปิด Augmentation เจอรูปกลางคืนแล้วร่วง</span>}
+              {(r.overfit ?? 0) > 0.01 && <span className="pill bad"><BookOpen size={14} /> Overfit: จำข้อมูลเทรนมากเกินไป</span>}
+              {(r.budgetPenalty ?? 0) > 0 && <span className="pill bad"><Coins size={14} /> เกินงบ GPU โดนหัก {pct(r.budgetPenalty)}</span>}
+              {r.diverged && <span className="pill bad"><Zap size={14} /> Learning rate สูงไป โมเดลพัง</span>}
             </div>
           </>
         ) : (

@@ -1,23 +1,55 @@
 // API เดียวของทั้งเกม: /api/game?action=...  (GET = อ่าน, POST = เขียน)
 // ไฟล์นี้ตั้งใจให้อยู่ไฟล์เดียว ไม่ import ไฟล์อื่นในโปรเจกต์ เพื่อให้ Vercel build ได้แน่นอน
-import { Redis } from '@upstash/redis'
+import postgres from 'postgres'
+
+/* ───────────────────────── ฐาน QR (แก้ได้) ─────────────────────────
+   แต่ละฐานมี QR ของตัวเอง → สแกนแล้วเปิดหน้า /station/<slug> ที่โชว์รหัส 4 หลัก
+   น้องเอารหัสไปใส่ในเกมเพื่อปลดล็อกมินิเกมนั้น
+   - slug: ส่วนท้ายของลิงก์ใน QR (ตั้งให้เดายาก)
+   - code: รหัส 4 หลัก (ห้ามซ้ำกัน)                                                   */
+const STATIONS: { game: GameKey; slug: string; code: string }[] = [
+  { game: 'debug', slug: 'q8v2kd', code: '3092' },
+  { game: 'blur', slug: 'm4tz7x', code: '1964' },
+  { game: 'photo', slug: 'w9cn3p', code: '4821' },
+  { game: 'memory', slug: 'h2rj6e', code: '5287' },
+  { game: 'drawer', slug: 'y7bf5s', code: '7350' },
+]
+
+/* ภารกิจที่พี่สตาฟเป็นคนให้รหัส (น้องทำภารกิจเสร็จ → พี่สตาฟดู → บอกรหัสนี้) */
+const TASK_CODES: Partial<Record<GameKey, string>> = {
+  photo: '2580', // ถ่ายรูปกับพี่ peeranatz
+  drawer: '6143', // หาของในลิ้นชักเจอ
+}
+
+/* ของในลิ้นชัก: แต่ละคนได้ไม่ซ้ำกัน (ถ้าคนเยอะกว่าของ ระบบจะวนให้ซ้ำน้อยที่สุด) */
+export const DRAWER_ITEMS = [
+  'ตัวต้านทาน (resistor)', 'สายจัมเปอร์ Arduino', 'ถ่าน AA', 'แฟลชไดรฟ์', 'สายชาร์จ USB-C', 'คลิปหนีบกระดาษ',
+  'โพสต์อิท', 'ปากกาไฮไลต์', 'ยางลบ', 'เทปใส', 'หนังยาง', 'ลูกเต๋า',
+]
 
 /* ───────────────────────── ค่าคงที่ของเกม ───────────────────────── */
 
 export type Phase = 'lobby' | 'play' | 'training' | 'leaderboard' | 'reveal'
 export type ParamKey = 'epochs' | 'lr' | 'optimizer' | 'aug' | 'dropout'
-export type GameKey = 'gradient' | 'acronym' | 'classifier' | 'humanai' | 'debug'
+export type GameKey = 'debug' | 'blur' | 'photo' | 'memory' | 'drawer'
 
 const GAME_TO_PARAM: Record<GameKey, ParamKey> = {
-  gradient: 'lr',
-  acronym: 'optimizer',
-  classifier: 'aug',
-  humanai: 'dropout',
   debug: 'epochs',
+  blur: 'aug',
+  photo: 'lr',
+  memory: 'dropout',
+  drawer: 'optimizer',
 }
-const MAX_ATTEMPTS = 5 // โจทย์มีเกมละ 5 ชุด
+const GAME_NAME: Record<GameKey, string> = {
+  debug: 'Debug Me',
+  blur: 'Blurry Vision',
+  photo: 'Photo Mission',
+  memory: 'Neuron Memory',
+  drawer: 'Drawer Hunt',
+}
 const PICK_SECONDS = 10 // เวลาตั้งค่าหลังผ่านเกม
 const PICK_GRACE_MS = 3000 // เผื่อเน็ตช้า
+const MAX_WRONG_CODES = 30 // กันการสุ่มรหัส
 const GPU_BUDGET_EPOCHS = 30 // 3 ชม. ÷ 6 นาที
 
 const LR_OPTIONS = [1, 0.1, 0.01, 0.001, 0.0001]
@@ -35,10 +67,11 @@ export interface Config {
 const DEFAULT_CONFIG: Config = { epochs: 5, lr: 0.1, optimizer: 'SGD', aug: false, dropout: 0 }
 
 interface GameProgress {
-  attempts: number // จำนวนชุดที่ใช้ไปแล้ว
+  found: boolean // ใส่รหัสฐานแล้ว
+  attempts: number // จำนวนรอบที่เล่น
   passed: boolean
-  pickDeadline?: number // เวลาสุดท้ายที่ตั้งค่าได้
-  picked?: boolean // ตั้งค่าแล้ว (หรือหมดเวลา)
+  pickDeadline?: number
+  picked?: boolean
 }
 
 interface Player {
@@ -47,14 +80,16 @@ interface Player {
   joinedAt: number
   games: Record<GameKey, GameProgress>
   config: Partial<Config>
+  wrongCodes: number
+  drawerItem?: number // ของที่ต้องหาในลิ้นชัก
   lastActionAt: number
   result?: SimResult
 }
 
 interface Timer {
   durationMs: number
-  endsAt: number | null // ระหว่างเดิน
-  remainingMs: number // ตอนหยุด
+  endsAt: number | null
+  remainingMs: number
   running: boolean
 }
 
@@ -66,7 +101,7 @@ interface GameState {
 
 const INITIAL_STATE: GameState = {
   phase: 'lobby',
-  timer: { durationMs: 8 * 60_000, endsAt: null, remainingMs: 8 * 60_000, running: false },
+  timer: { durationMs: 10 * 60_000, endsAt: null, remainingMs: 10 * 60_000, running: false },
 }
 
 /* ───────────────────────── สูตรจำลองการเทรน ─────────────────────────
@@ -131,7 +166,6 @@ export function simulate(c: Config): SimResult {
     const train = 0.1 + (0.985 * cap * dropCap - 0.1) * p
     const over = od * Math.max(0, e - onset)
     const val = clamp(0.1 + (ceiling - 0.1) * p - over, 0.09, 0.95)
-    // ตอน overfit train ยังขึ้นต่อ แต่ val ตก
     const trainAcc = clamp(train + over * 1.5, 0.09, 0.995)
     return { trainAcc, val, over }
   }
@@ -158,10 +192,7 @@ export function simulate(c: Config): SimResult {
   return { config: c, diverged: false, val, test, budgetPenalty, shiftPenalty, overfit: last.over, curve }
 }
 
-/* ───────────────────────── ที่เก็บข้อมูล ───────────────────────── */
-
-const STATE_KEY = 'tym:state'
-const PLAYERS_KEY = 'tym:players'
+/* ───────────────────────── ที่เก็บข้อมูล (Supabase Postgres) ───────────────────────── */
 
 interface Store {
   getState(): Promise<GameState>
@@ -172,22 +203,59 @@ interface Store {
   reset(): Promise<void>
 }
 
+type Sql = ReturnType<typeof postgres>
+const g = globalThis as unknown as {
+  __tymSql?: Sql
+  __tymReady?: Promise<unknown>
+  __tymMem?: { state: GameState; players: Map<string, Player> }
+}
+
+// Vercel + Supabase ใส่ POSTGRES_URL ให้เอง; ตัด query string ทิ้ง (มีค่าที่ postgres.js ไม่รู้จัก)
+function dbUrl(): string | null {
+  const raw = process.env.POSTGRES_URL || process.env.DATABASE_URL || process.env.SUPABASE_DB_URL
+  if (!raw) return null
+  const u = new URL(raw)
+  u.search = ''
+  return u.toString()
+}
+
 function makeStore(): Store {
-  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL
-  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN
-  if (url && token) {
-    const r = new Redis({ url, token })
+  const url = dbUrl()
+  if (url) {
+    g.__tymSql ??= postgres(url, { ssl: url.includes('localhost') || url.includes('127.0.0.1') ? false : 'require', prepare: false, max: 3, idle_timeout: 20 })
+    const sql = g.__tymSql
+    // สร้างตารางเองครั้งแรก และเปิด RLS กันไม่ให้ใครอ่านผ่าน Supabase API ได้
+    g.__tymReady ??= sql`create table if not exists tym_kv (k text primary key, v jsonb not null, updated_at timestamptz not null default now())`
+      .then(() => sql`alter table tym_kv enable row level security`)
+      .catch((e) => { g.__tymReady = undefined; throw e })
+    const ready = () => g.__tymReady!
+    const put = async (k: string, v: unknown) => {
+      await ready()
+      await sql`insert into tym_kv (k, v, updated_at) values (${k}, ${sql.json(v as never)}, now())
+                on conflict (k) do update set v = excluded.v, updated_at = now()`
+    }
     return {
-      async getState() { return (await r.get<GameState>(STATE_KEY)) ?? structuredClone(INITIAL_STATE) },
-      async setState(s) { await r.set(STATE_KEY, s) },
-      async getPlayers() { const all = await r.hgetall<Record<string, Player>>(PLAYERS_KEY); return all ? Object.values(all) : [] },
-      async getPlayer(id) { return (await r.hget<Player>(PLAYERS_KEY, id)) ?? null },
-      async setPlayer(p) { await r.hset(PLAYERS_KEY, { [p.id]: p }) },
-      async reset() { await r.del(STATE_KEY, PLAYERS_KEY) },
+      async getState() {
+        await ready()
+        const rows = await sql<{ v: GameState }[]>`select v from tym_kv where k = 'state'`
+        return rows[0]?.v ?? structuredClone(INITIAL_STATE)
+      },
+      async setState(s) { await put('state', s) },
+      async getPlayers() {
+        await ready()
+        const rows = await sql<{ v: Player }[]>`select v from tym_kv where k like 'player:%'`
+        return rows.map((r) => r.v)
+      },
+      async getPlayer(id) {
+        await ready()
+        const rows = await sql<{ v: Player }[]>`select v from tym_kv where k = ${'player:' + id}`
+        return rows[0]?.v ?? null
+      },
+      async setPlayer(p) { await put('player:' + p.id, p) },
+      async reset() { await ready(); await sql`delete from tym_kv` },
     }
   }
-  // รันในเครื่องโดยไม่มี Redis: เก็บในหน่วยความจำ (หายเมื่อปิดเซิร์ฟเวอร์)
-  const g = globalThis as unknown as { __tymMem?: { state: GameState; players: Map<string, Player> } }
+  // รันในเครื่องโดยไม่มีฐานข้อมูล: เก็บในหน่วยความจำ (หายเมื่อปิดเซิร์ฟเวอร์)
   g.__tymMem ??= { state: structuredClone(INITIAL_STATE), players: new Map() }
   const mem = g.__tymMem
   return {
@@ -235,12 +303,12 @@ const atLeast = (p: Phase, q: Phase) => phaseOrder.indexOf(p) >= phaseOrder.inde
 
 function newPlayer(name: string, now: number): Player {
   const games = {} as Record<GameKey, GameProgress>
-  for (const k of Object.keys(GAME_TO_PARAM) as GameKey[]) games[k] = { attempts: 0, passed: false }
-  return { id: crypto.randomUUID(), name, joinedAt: now, games, config: {}, lastActionAt: now }
+  for (const k of Object.keys(GAME_TO_PARAM) as GameKey[]) games[k] = { found: false, attempts: 0, passed: false }
+  return { id: crypto.randomUUID(), name, joinedAt: now, games, config: {}, wrongCodes: 0, lastActionAt: now }
 }
 
 function attemptsUsed(p: Player) {
-  return Object.values(p.games).reduce((a, g) => a + g.attempts, 0)
+  return Object.values(p.games).reduce((a, x) => a + x.attempts, 0)
 }
 
 // ข้อมูลที่น้องเห็นของตัวเอง (ไม่ส่ง test ออกไปก่อนเฉลย)
@@ -251,6 +319,7 @@ function playerView(p: Player, phase: Phase) {
     name: p.name,
     games: p.games,
     config: p.config,
+    drawerItem: p.drawerItem !== undefined ? DRAWER_ITEMS[p.drawerItem] : null,
     finalConfig: fullConfig(p),
     result: r && atLeast(phase, 'training')
       ? { diverged: r.diverged, val: r.val, curve: r.curve, ...(phase === 'reveal' ? { test: r.test, budgetPenalty: r.budgetPenalty, shiftPenalty: r.shiftPenalty, overfit: r.overfit } : {}) }
@@ -263,8 +332,9 @@ function boardView(players: Player[], phase: Phase) {
     id: p.id,
     name: p.name,
     joinedAt: p.joinedAt,
-    unlocked: Object.values(p.games).filter((g) => g.passed).length,
-    games: Object.fromEntries(Object.entries(p.games).map(([k, g]) => [k, { attempts: g.attempts, passed: g.passed, picked: !!g.picked }])),
+    found: Object.values(p.games).filter((x) => x.found).length,
+    unlocked: Object.values(p.games).filter((x) => x.passed).length,
+    games: Object.fromEntries(Object.entries(p.games).map(([k, x]) => [k, { found: x.found, attempts: x.attempts, passed: x.passed, picked: !!x.picked }])),
     attemptsUsed: attemptsUsed(p),
     lastActionAt: p.lastActionAt,
     config: atLeast(phase, 'training') ? fullConfig(p) : null,
@@ -287,11 +357,18 @@ const bad = (res: Res, msg: string, code = 400) => res.status(code).json({ error
 
 export default async function handler(req: Req, res: Res) {
   res.setHeader?.('Cache-Control', 'no-store')
-  const store = makeStore()
   const now = Date.now()
   const action = String(req.query.action ?? '')
   const body = (req.body ?? {}) as Record<string, unknown>
 
+  // หน้าฐาน QR: ไม่ต้องแตะฐานข้อมูล
+  if (action === 'station') {
+    const st = STATIONS.find((s) => s.slug === String(req.query.slug ?? ''))
+    if (!st) return bad(res, 'ไม่พบฐานนี้', 404)
+    return res.status(200).json({ code: st.code, game: st.game, name: GAME_NAME[st.game], index: STATIONS.indexOf(st) + 1 })
+  }
+
+  const store = makeStore()
   try {
     const state = await loadState(store, now)
     const common = { phase: state.phase, timer: { ...state.timer, remainingMs: timerRemaining(state.timer, now) }, serverNow: now }
@@ -319,44 +396,87 @@ export default async function handler(req: Req, res: Res) {
       return res.status(200).json({ pid: p.id })
     }
 
-    // ทุก action ต่อจากนี้ของน้องต้องมี pid
-    if (['start', 'result', 'pick'].includes(action)) {
+    if (['code', 'start', 'result', 'pick', 'task'].includes(action)) {
       const p = await store.getPlayer(String(body.pid ?? ''))
       if (!p) return bad(res, 'ไม่พบผู้เล่น', 404)
       if (state.phase !== 'play') return bad(res, 'ตอนนี้ยังไม่ใช่ช่วงเล่น', 409)
-      const game = String(body.game ?? '') as GameKey
-      const g = p.games[game]
-      if (!g) return bad(res, 'ไม่รู้จักเกมนี้')
 
-      if (action === 'start') {
-        // เริ่มชุดโจทย์ใหม่ (รีเฟรชกลางเกมก็นับว่าใช้ชุดไปแล้ว)
-        if (g.passed) return bad(res, 'ผ่านเกมนี้แล้ว', 409)
-        if (g.attempts >= MAX_ATTEMPTS) return bad(res, 'ใช้โจทย์ครบ 5 ชุดแล้ว', 409)
-        g.attempts += 1
-        p.lastActionAt = now
-        await store.setPlayer(p)
-        return res.status(200).json({ setIndex: g.attempts - 1, me: playerView(p, state.phase) })
-      }
-
-      if (action === 'result') {
-        if (g.passed) return bad(res, 'ผ่านเกมนี้แล้ว', 409)
-        if (g.attempts === 0) return bad(res, 'ยังไม่ได้เริ่มเกม', 409)
-        if (body.passed === true) {
-          g.passed = true
-          g.pickDeadline = now + PICK_SECONDS * 1000
+      /* ── ใส่รหัสจากฐาน QR ── */
+      if (action === 'code') {
+        if (p.wrongCodes >= MAX_WRONG_CODES) return bad(res, 'ใส่รหัสผิดบ่อยเกินไป ติดต่อพี่ได้เลย', 429)
+        const code = String(body.code ?? '').trim()
+        const st = STATIONS.find((s) => s.code === code)
+        if (!st) {
+          p.wrongCodes += 1
+          await store.setPlayer(p)
+          return bad(res, 'รหัสไม่ถูกต้อง')
+        }
+        const already = p.games[st.game].found
+        p.games[st.game].found = true
+        // ได้ของในลิ้นชักตอนเจอฐาน: เลือกชิ้นที่มีคนได้น้อยที่สุด
+        if (st.game === 'drawer' && p.drawerItem === undefined) {
+          const used = DRAWER_ITEMS.map(() => 0)
+          for (const o of await store.getPlayers()) if (o.drawerItem !== undefined) used[o.drawerItem] += 1
+          const min = Math.min(...used)
+          const choices = used.map((u, i) => (u === min ? i : -1)).filter((i) => i >= 0)
+          p.drawerItem = choices[Math.floor(Math.random() * choices.length)]
         }
         p.lastActionAt = now
         await store.setPlayer(p)
-        return res.status(200).json({ me: playerView(p, state.phase), pickDeadline: g.pickDeadline ?? null })
+        return res.status(200).json({ game: st.game, already, me: playerView(p, state.phase) })
+      }
+
+      const game = String(body.game ?? '') as GameKey
+      const gp = p.games[game]
+      if (!gp) return bad(res, 'ไม่รู้จักเกมนี้')
+      if (!gp.found) return bad(res, 'ต้องหา QR ของเกมนี้ให้เจอก่อน', 403)
+
+      /* ── ภารกิจ: ใส่รหัสที่พี่สตาฟให้ ── */
+      if (action === 'task') {
+        const expected = TASK_CODES[game]
+        if (!expected) return bad(res, 'เกมนี้ไม่ใช่ภารกิจ')
+        if (gp.passed) return bad(res, 'ผ่านภารกิจนี้แล้ว', 409)
+        if (p.wrongCodes >= MAX_WRONG_CODES) return bad(res, 'ใส่รหัสผิดบ่อยเกินไป ติดต่อพี่ได้เลย', 429)
+        gp.attempts += 1
+        p.lastActionAt = now
+        if (String(body.code ?? '').trim() !== expected) {
+          p.wrongCodes += 1
+          await store.setPlayer(p)
+          return bad(res, 'รหัสไม่ถูกต้อง ลองถามพี่สตาฟอีกที')
+        }
+        gp.passed = true
+        gp.pickDeadline = now + PICK_SECONDS * 1000
+        await store.setPlayer(p)
+        return res.status(200).json({ me: playerView(p, state.phase), pickDeadline: gp.pickDeadline })
+      }
+
+      if (action === 'start') {
+        if (gp.passed) return bad(res, 'ผ่านเกมนี้แล้ว', 409)
+        gp.attempts += 1
+        p.lastActionAt = now
+        await store.setPlayer(p)
+        return res.status(200).json({ round: gp.attempts, me: playerView(p, state.phase) })
+      }
+
+      if (action === 'result') {
+        if (gp.passed) return bad(res, 'ผ่านเกมนี้แล้ว', 409)
+        if (gp.attempts === 0) return bad(res, 'ยังไม่ได้เริ่มเกม', 409)
+        if (body.passed === true) {
+          gp.passed = true
+          gp.pickDeadline = now + PICK_SECONDS * 1000
+        }
+        p.lastActionAt = now
+        await store.setPlayer(p)
+        return res.status(200).json({ me: playerView(p, state.phase), pickDeadline: gp.pickDeadline ?? null })
       }
 
       if (action === 'pick') {
-        if (!g.passed) return bad(res, 'ต้องผ่านเกมก่อนถึงจะตั้งค่าได้', 403)
-        if (g.picked) return bad(res, 'ตั้งค่านี้ไปแล้ว', 409)
+        if (!gp.passed) return bad(res, 'ต้องผ่านเกมก่อนถึงจะตั้งค่าได้', 403)
+        if (gp.picked) return bad(res, 'ตั้งค่านี้ไปแล้ว', 409)
         const param = GAME_TO_PARAM[game]
-        g.picked = true
+        gp.picked = true
         p.lastActionAt = now
-        if (body.timeout === true || !g.pickDeadline || now > g.pickDeadline + PICK_GRACE_MS) {
+        if (body.timeout === true || !gp.pickDeadline || now > gp.pickDeadline + PICK_GRACE_MS) {
           await store.setPlayer(p)
           return res.status(200).json({ me: playerView(p, state.phase), timeout: true })
         }
@@ -367,7 +487,7 @@ export default async function handler(req: Req, res: Res) {
         if (param === 'optimizer' && typeof v === 'string' && OPT_OPTIONS.includes(v)) { p.config.optimizer = v; ok = true }
         if (param === 'aug' && typeof v === 'boolean') { p.config.aug = v; ok = true }
         if (param === 'dropout' && typeof v === 'number' && DROPOUT_OPTIONS.includes(v)) { p.config.dropout = v; ok = true }
-        if (!ok) { g.picked = false; return bad(res, 'ค่าที่เลือกไม่ถูกต้อง') }
+        if (!ok) { gp.picked = false; return bad(res, 'ค่าที่เลือกไม่ถูกต้อง') }
         await store.setPlayer(p)
         return res.status(200).json({ me: playerView(p, state.phase), timeout: false })
       }
@@ -383,6 +503,12 @@ export default async function handler(req: Req, res: Res) {
       switch (cmd) {
         case 'check':
           break
+        case 'stations': // สำหรับหน้าพิมพ์ QR
+          return res.status(200).json({
+            stations: STATIONS.map((s, i) => ({ ...s, index: i + 1, name: GAME_NAME[s.game] })),
+            taskCodes: Object.entries(TASK_CODES).map(([g, code]) => ({ game: g, name: GAME_NAME[g as GameKey], code })),
+            drawerItems: DRAWER_ITEMS,
+          })
         case 'setMinutes': {
           const m = Number(body.minutes)
           if (!(m > 0 && m <= 120)) return bad(res, 'ใส่นาทีระหว่าง 1–120')
@@ -391,7 +517,7 @@ export default async function handler(req: Req, res: Res) {
           else t.remainingMs = t.durationMs
           break
         }
-        case 'start': // เริ่มช่วงเล่น หรือเดินเวลาต่อ
+        case 'start':
           if (state.phase === 'lobby') state.phase = 'play'
           if (state.phase !== 'play') return bad(res, 'เริ่มเวลาได้เฉพาะช่วงเล่น', 409)
           if (!t.running) { t.endsAt = now + (t.remainingMs > 0 ? t.remainingMs : t.durationMs); t.running = true }

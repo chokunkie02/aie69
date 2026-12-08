@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { LockOpen } from 'lucide-react'
 import { useCountdown, TimeBar } from '../components/common'
 import { DROPOUT_OPTIONS, EPOCH_RANGE, LR_OPTIONS, OPT_OPTIONS, PARAM_INFO, PICK_SECONDS, type ParamKey } from '../config'
 
@@ -28,7 +29,7 @@ export function PickParam({ param, onSubmit }: Props) {
   return (
     <div className="card pop">
       <div className="center" style={{ marginBottom: 10 }}>
-        <div className="pill good" style={{ marginBottom: 8 }}>🔓 ปลดล็อกแล้ว</div>
+        <div className="pill good" style={{ marginBottom: 8 }}><LockOpen size={14} /> ผ่านแล้ว ตั้งค่าได้เลย</div>
         <h2 style={{ color: 'var(--primary)' }}>ตั้งค่า {info.name}</h2>
         <p className="muted" style={{ marginTop: 6 }}>{info.hint}</p>
       </div>
@@ -59,7 +60,7 @@ export function PickParam({ param, onSubmit }: Props) {
         {param === 'optimizer' && <Options options={OPT_OPTIONS} value={value} onChange={setValue} />}
         {param === 'dropout' && <Options options={DROPOUT_OPTIONS} value={value} onChange={setValue} />}
         {param === 'aug' && (
-          <Options options={[true, false]} labels={['✅ เปิด', '⛔ ปิด']} value={value} onChange={setValue} />
+          <Options options={[true, false]} labels={['เปิด', 'ปิด']} value={value} onChange={setValue} />
         )}
       </div>
 
