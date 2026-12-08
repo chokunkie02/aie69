@@ -27,7 +27,7 @@
 ## Deploy ขึ้น Vercel (ทำครั้งเดียว)
 
 1. ไปที่ [vercel.com/new](https://vercel.com/new) แล้ว **Import** repo `aie69` (Framework จะขึ้นเป็น Vite ให้เอง)
-2. เปิด **Environment Variables** แล้วเพิ่ม `ADMIN_PIN` = PIN ที่จะใช้คุมเกม (ถ้าไม่ตั้งจะใช้ `1234`)
+2. เปิด **Environment Variables** แล้วเพิ่ม `ADMIN_PIN` = PIN ที่จะใช้คุมเกม (ถ้าไม่ตั้งจะใช้ `chokun02`)
 3. กด **Deploy**
 4. เชื่อมฐานข้อมูล: หน้าโปรเจกต์ → แท็บ **Storage** → **Create Database** → เลือก **Supabase** → **Connect** กับโปรเจกต์นี้
    (Vercel จะใส่ `POSTGRES_URL` ให้เอง เกมจะสร้างตาราง `tym_kv` เองตอนใช้ครั้งแรก ไม่ต้องรัน SQL)
@@ -66,5 +66,5 @@ npm install
 npm run dev
 ```
 
-เปิด http://localhost:5173 (หน้าน้อง), http://localhost:5173/dashboard และ http://localhost:5173/print (PIN = `1234`)
+เปิด http://localhost:5173 (หน้าน้อง), http://localhost:5173/dashboard และ http://localhost:5173/print (รหัสแอดมิน = `chokun02` หรือกดปุ่ม "แอดมิน" ใต้กล่องใส่ชื่อในหน้าแรก)
 ตอนรันในเครื่องไม่ต้องมีฐานข้อมูล ระบบเก็บในหน่วยความจำแทน

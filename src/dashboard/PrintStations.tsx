@@ -42,7 +42,7 @@ export default function PrintStations() {
           <button className="btn primary" onClick={() => window.print()}><Printer size={18} /> พิมพ์</button>
         ) : (
           <div className="row">
-            <input className="input" type="password" inputMode="numeric" placeholder="PIN" value={pin} onChange={(e) => setPin(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && load()} style={{ width: 160 }} />
+            <input className="input" type="password" placeholder="รหัสแอดมิน" value={pin} onChange={(e) => setPin(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && load()} style={{ width: 160 }} />
             <button className="btn primary" onClick={load}>เปิด</button>
           </div>
         )}

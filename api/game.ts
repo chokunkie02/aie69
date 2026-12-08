@@ -495,8 +495,8 @@ export default async function handler(req: Req, res: Res) {
 
     /* ── พี่คุมเกม ── */
     if (action === 'admin') {
-      const pin = process.env.ADMIN_PIN || '1234'
-      if (String(body.pin ?? '') !== pin) return bad(res, 'PIN ไม่ถูกต้อง', 401)
+      const pin = process.env.ADMIN_PIN || 'chokun02'
+      if (String(body.pin ?? '') !== pin) return bad(res, 'รหัสแอดมินไม่ถูกต้อง', 401)
       const cmd = String(body.cmd ?? '')
       const t = state.timer
 

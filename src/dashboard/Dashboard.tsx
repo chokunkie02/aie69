@@ -415,7 +415,7 @@ function Controls({ board, onChange }: { board: BoardResp | null; onChange: () =
         </div>
         {!authed ? (
           <>
-            <input className="input" type="password" inputMode="numeric" placeholder="PIN" value={pin} onChange={(e) => setPin(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send('check')} />
+            <input className="input" type="password" placeholder="รหัสแอดมิน" value={pin} onChange={(e) => setPin(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send('check')} />
             <button className="btn primary" disabled={busy} onClick={() => send('check')}>เข้าสู่ระบบ</button>
           </>
         ) : (

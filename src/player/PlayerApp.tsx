@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   Lock, CheckCircle2, Loader2, User, Timer, Hourglass, Gamepad2, Settings2, Flame, Target, Moon, BookOpen,
-  Coins, Zap, PartyPopper, Frown, QrCode, Bot, AlertTriangle, Monitor, RotateCcw,
+  Coins, Zap, PartyPopper, Frown, QrCode, Bot, AlertTriangle, Monitor, RotateCcw, ShieldCheck,
 } from 'lucide-react'
 import {
   DEFAULT_CONFIG, GAMES, GAME_SUBTITLE, GAME_TITLE, PARAM_INFO,
@@ -108,6 +108,45 @@ function Join({ phase, onJoined }: { phase: string; onJoined: (pid: string) => v
           </>
         )}
       </div>
+      <AdminLogin />
+    </div>
+  )
+}
+
+/* ปุ่มแอดมินหน้าแรก: ใส่รหัสถูกแล้วไปหน้า Dashboard */
+function AdminLogin() {
+  const [open, setOpen] = useState(false)
+  const [pin, setPin] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const submit = async () => {
+    if (!pin || busy) return
+    setBusy(true); setErr(null)
+    try {
+      await apiPost('admin', { pin, cmd: 'check' }, 1)
+      localStorage.setItem('tym:pin', pin)
+      window.location.href = '/dashboard'
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'รหัสไม่ถูกต้อง')
+      setBusy(false)
+    }
+  }
+  if (!open) {
+    return (
+      <div className="center" style={{ marginTop: 18 }}>
+        <button className="btn ghost sm" onClick={() => setOpen(true)}><ShieldCheck size={16} /> แอดมิน</button>
+      </div>
+    )
+  }
+  return (
+    <div className="card stack fade-in" style={{ marginTop: 18 }}>
+      <label className="muted">รหัสแอดมิน</label>
+      <input className="input" type="password" value={pin} onChange={(e) => { setPin(e.target.value); setErr(null) }} onKeyDown={(e) => e.key === 'Enter' && submit()} autoFocus />
+      <div className="row">
+        <button className="btn ghost" onClick={() => { setOpen(false); setPin(''); setErr(null) }}>ยกเลิก</button>
+        <button className="btn primary" style={{ flex: 1 }} disabled={!pin || busy} onClick={submit}>เข้าหน้าแอดมิน</button>
+      </div>
+      {err && <p className="error">{err}</p>}
     </div>
   )
 }
