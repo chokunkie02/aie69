@@ -1,0 +1,185 @@
+:root {
+  --bg: #f7f1e8;
+  --card: #fffdf9;
+  --primary: #8b6b4a;
+  --primary-soft: #efe5d8;
+  --accent: #c49a6c;
+  --text: #3e2f23;
+  --text-dim: #9a8774;
+  --border: #ebe1d3;
+  --good: #7a9a6b;
+  --good-soft: #e9f0e4;
+  --bad: #b5574b;
+  --bad-soft: #f6e4e1;
+  --shadow: 0 4px 14px rgba(62, 47, 35, 0.06);
+  --radius: 16px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  overflow-x: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Kanit', 'Inter', sans-serif;
+  font-weight: 300;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button { font-family: inherit; }
+h1, h2, h3, h4 { margin: 0; font-weight: 500; }
+p { margin: 0; }
+
+.app { width: 100%; max-width: 520px; margin: 0 auto; padding: 24px 14px 48px; }
+.app.wide { max-width: 1280px; padding: 28px 32px 48px; }
+
+/* หัวเรื่อง */
+.header { text-align: center; margin-bottom: 22px; }
+.title { font-size: 1.9rem; font-weight: 700; color: var(--primary); letter-spacing: 1px; }
+.subtitle { color: var(--text-dim); font-size: 0.95rem; margin-top: 4px; }
+
+/* การ์ด */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+  box-shadow: var(--shadow);
+}
+.card + .card { margin-top: 12px; }
+.card-title { font-size: 1.05rem; color: var(--primary); margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+.muted { color: var(--text-dim); font-size: 0.9rem; }
+.center { text-align: center; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.row { display: flex; align-items: center; gap: 10px; }
+.between { justify-content: space-between; }
+.wrap { flex-wrap: wrap; }
+
+/* ปุ่ม */
+.btn {
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  padding: 12px 16px;
+  border-radius: 14px;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  box-shadow: var(--shadow);
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+}
+.btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+.btn.accent { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn.ghost { background: transparent; box-shadow: none; }
+.btn.block { width: 100%; }
+.btn.selected { background: var(--primary); color: #fff; border-color: var(--primary); }
+.btn.good { background: var(--good); color: #fff; border-color: var(--good); }
+.btn.bad { background: var(--bad); color: #fff; border-color: var(--bad); }
+.btn.sm { padding: 8px 12px; font-size: 0.9rem; border-radius: 12px; }
+
+.input {
+  width: 100%;
+  padding: 14px 16px;
+  font-size: 1.1rem;
+  font-family: inherit;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--text);
+  outline: none;
+}
+.input:focus { border-color: var(--accent); }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 12px; border-radius: 999px;
+  background: var(--primary-soft); color: var(--primary); font-size: 0.85rem; font-weight: 400;
+}
+.pill.good { background: var(--good-soft); color: var(--good); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+
+.error { color: var(--bad); font-size: 0.9rem; text-align: center; }
+
+/* แถบเวลา */
+.timebar { height: 8px; background: var(--primary-soft); border-radius: 99px; overflow: hidden; }
+.timebar > div { height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.25s linear; }
+.timebar.danger > div { background: var(--bad); }
+
+.big-timer { font-size: 2.2rem; font-weight: 600; color: var(--primary); font-variant-numeric: tabular-nums; }
+
+/* การ์ดมินิเกม */
+.game-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.game-card {
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 14px 10px; text-align: center; cursor: pointer; box-shadow: var(--shadow);
+  display: flex; flex-direction: column; align-items: center; gap: 4px; font-family: inherit; color: var(--text);
+  transition: transform 0.15s ease;
+}
+.game-card:active { transform: scale(0.97); }
+.game-card.done { background: var(--good-soft); border-color: var(--good); }
+.game-card.locked { background: #f3ede5; opacity: 0.7; cursor: not-allowed; }
+.game-card .emoji { font-size: 2rem; }
+.game-card .gname { font-weight: 500; font-size: 0.95rem; }
+.game-card .gparam { font-size: 0.8rem; color: var(--text-dim); }
+
+/* โจทย์ */
+.scenario-fact { display: flex; gap: 10px; align-items: flex-start; font-size: 0.92rem; padding: 6px 0; }
+.scenario-fact .ic { font-size: 1.1rem; line-height: 1.4; }
+
+/* โค้ด (Debug Me) */
+.code-lines { border-radius: 12px; overflow: hidden; border: 1px solid var(--border); user-select: none; -webkit-user-select: none; }
+.code-line { display: block; width: 100%; border: 0; background: #fff; padding: 0; cursor: pointer; border-bottom: 1px solid #f4ede3; }
+.code-line:last-child { border-bottom: 0; }
+.code-line canvas { display: block; pointer-events: none; }
+.code-line.right { background: var(--good-soft); }
+.code-line.wrong { background: var(--bad-soft); }
+
+/* ตารางอันดับ */
+.lb-row {
+  display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 12px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px 16px;
+  box-shadow: var(--shadow); transition: transform 0.8s cubic-bezier(.2,.8,.2,1), background 0.4s;
+}
+.lb-rank { font-size: 1.3rem; font-weight: 600; color: var(--primary); text-align: center; }
+.lb-name { font-size: 1.15rem; font-weight: 500; }
+.lb-score { font-size: 1.3rem; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.lb-row.first { background: #fbf1e2; border-color: var(--accent); }
+
+/* Dashboard */
+.dash-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; align-items: start; }
+.dash-title { font-size: 3rem; font-weight: 700; color: var(--primary); letter-spacing: 2px; }
+.step { display: flex; gap: 14px; align-items: flex-start; padding: 10px 0; }
+.step-num { flex: 0 0 38px; height: 38px; border-radius: 50%; background: var(--primary); color: #fff; display: grid; place-items: center; font-weight: 600; }
+.chip { padding: 8px 14px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); box-shadow: var(--shadow); font-weight: 400; }
+.controls { position: fixed; right: 16px; bottom: 16px; z-index: 50; }
+.controls-panel { width: 340px; }
+.progress-dots { display: flex; gap: 4px; }
+.progress-dots span { width: 22px; height: 22px; border-radius: 6px; background: var(--primary-soft); display: grid; place-items: center; font-size: 0.75rem; }
+.progress-dots span.on { background: var(--good); color: #fff; }
+.img-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 8px; }
+.img-cell { aspect-ratio: 1; border-radius: 12px; border: 3px solid var(--good); background: #fff; display: grid; place-items: center; font-size: 2rem; position: relative; }
+.img-cell.wrong { border-color: var(--bad); }
+.img-cell small { position: absolute; bottom: -2px; left: 0; right: 0; font-size: 0.6rem; text-align: center; color: var(--bad); background: rgba(255,255,255,.85); border-radius: 0 0 8px 8px; }
+
+.fade-in { animation: fadeIn 0.35s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.pop { animation: pop 0.4s ease; }
+@keyframes pop { 0% { transform: scale(0.8); opacity: 0; } 60% { transform: scale(1.05); } 100% { transform: scale(1); opacity: 1; } }
+.shake { animation: shake 0.35s; }
+@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+@media (max-width: 900px) {
+  .dash-grid { grid-template-columns: 1fr; }
+  .app.wide { padding: 20px 14px; }
+  .dash-title { font-size: 2rem; }
+  .img-grid { grid-template-columns: repeat(5, 1fr); }
+}
+
+.spin { animation: spin 1s linear infinite; color: var(--accent); }
+@keyframes spin { to { transform: rotate(360deg); } }
