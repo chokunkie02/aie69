@@ -1,0 +1,137 @@
+import { useEffect, useState } from 'react'
+import QRCode from 'qrcode'
+import { Check, X, Users, Shuffle, Eye, RotateCcw, IdCard, Image as ImageIcon, ListChecks, KeyRound } from 'lucide-react'
+import { apiGet, apiPost, usePoll } from '../lib/api'
+import { PAIR_ICONS, ROLE_NAME } from './pairConfig'
+
+export const PAIR_GAME_CODE = '6710110055'
+
+interface PairBoardResp {
+  revealed: boolean
+  players: { id: string; name: string; paired: boolean; picked: boolean }[]
+  waiting: number
+  pairs: { cat: string; catName: string; features: string[]; members: { name: string; role: string; correct: boolean; pickName: string | null }[] }[]
+}
+
+/* จอใหญ่ของเกมหาคู่ */
+export function PairBoard() {
+  const poll = usePoll(() => apiGet<PairBoardResp>('pboard'), 1500)
+  const b = poll.data
+  const [qr, setQr] = useState('')
+  useEffect(() => {
+    QRCode.toDataURL(`${window.location.origin}/`, { width: 520, margin: 1, color: { dark: '#1e293b', light: '#ffffff' } }).then(setQr)
+  }, [])
+  if (!b) return <p className="muted center">{poll.error ?? 'กำลังโหลด...'}</p>
+
+  if (b.revealed) {
+    const ok = b.pairs.reduce((a, p) => a + p.members.filter((m) => m.correct).length, 0)
+    const total = b.pairs.reduce((a, p) => a + p.members.length, 0)
+    return (
+      <div className="stack fade-in">
+        <h2 style={{ fontSize: '2rem', color: 'var(--primary)' }}>เฉลยคู่ <span className="muted" style={{ fontSize: '1.1rem' }}>เลือกถูก {ok}/{total} คน</span></h2>
+        <div className="pair-grid">
+          {b.pairs.map((p, i) => {
+            const Icon = PAIR_ICONS[p.cat] ?? ImageIcon
+            return (
+              <div key={i} className="card pair-card pop" style={{ animationDelay: `${i * 120}ms` }}>
+                <div className="pair-ic"><Icon size={44} /></div>
+                <div style={{ flex: 1 }}>
+                  <b style={{ fontSize: '1.2rem' }}>{p.catName}</b>
+                  <div className="muted" style={{ fontSize: '0.85rem' }}>{p.features.join(' / ')}</div>
+                  {p.members.map((m) => (
+                    <div key={m.name} className="pair-member">
+                      <span><b>{m.name}</b> <span className="muted">({ROLE_NAME[m.role as 'enc' | 'dec'] ?? m.role})</span></span>
+                      <span className={`pill ${m.correct ? 'good' : 'bad'}`}>{m.correct ? <Check size={14} /> : <X size={14} />} {m.correct ? 'ถูก' : m.pickName ? `เลือก ${m.pickName}` : 'ไม่ได้เลือก'}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
+
+  const paired = b.players.filter((p) => p.paired).length
+  const picked = b.players.filter((p) => p.picked).length
+  return (
+    <div className="dash-grid fade-in">
+      <div className="card center stack">
+        <h2 style={{ color: 'var(--primary)' }}>สแกนเข้าเกม</h2>
+        {qr && <img src={qr} alt="QR เข้าเกม" style={{ width: '62%', maxWidth: 320, alignSelf: 'center' }} />}
+        <div>
+          <div className="muted"><KeyRound size={16} style={{ verticalAlign: -3 }} /> รหัสเกม</div>
+          <div style={{ fontSize: '2.4rem', fontWeight: 800, letterSpacing: 4, color: 'var(--primary)' }}>{PAIR_GAME_CODE}</div>
+        </div>
+      </div>
+      <div className="stack">
+        <div className="card stack" style={{ gap: 10 }}>
+          <b className="card-title" style={{ marginBottom: 0 }}><ListChecks size={20} /> วิธีเล่น</b>
+          {[
+            'สแกน QR ใส่รหัสเกม แล้วล็อกอินด้วยบัญชีที่พี่แจก ตั้งชื่อเล่น',
+            'พี่สุ่มคู่ลับๆ คนหนึ่งได้รูป (Encoder) อีกคนได้ feature ของรูปนั้น (Decoder)',
+            'เดินคุยกันหาคู่ Encoder ห้ามพูดชื่อตรงๆ และห้ามโชว์จอ',
+            'เจอแล้วเลือกชื่อคู่ เลือกได้ครั้งเดียว แล้วรอเฉลยบนจอนี้',
+          ].map((t, i) => (
+            <div key={t} className="step"><div className="step-num">{i + 1}</div><div style={{ paddingTop: 6 }}>{t}</div></div>
+          ))}
+        </div>
+        <div className="card stack">
+          <div className="row between">
+            <b className="card-title" style={{ marginBottom: 0 }}><Users size={20} /> ผู้เล่น {b.players.length} คน</b>
+            <span className="muted">จับคู่แล้ว {paired} / เลือกคู่แล้ว {picked}</span>
+          </div>
+          <div className="row wrap" style={{ gap: 8 }}>
+            {b.players.map((p) => (
+              <span key={p.id} className="chip" style={{ background: p.picked ? 'var(--good-soft)' : p.paired ? 'var(--primary-soft)' : '#fff' }}>
+                {p.picked && <Check size={14} style={{ verticalAlign: -2 }} />} {p.name}
+              </span>
+            ))}
+            {b.players.length === 0 && <span className="muted">ยังไม่มีใครเข้าเกม</span>}
+          </div>
+          {b.waiting > 0 && <span className="muted">ล็อกอินแล้วยังไม่ตั้งชื่อ {b.waiting} คน</span>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* ปุ่มคุมเกมหาคู่ (อยู่ในแผงคุมเกม) */
+export function PairControls({ pin }: { pin: string }) {
+  const [msg, setMsg] = useState<string | null>(null)
+  const [card, setCard] = useState<{ role: 'enc' | 'dec'; cat: string | null; features: string[] | null } | null | undefined>(undefined)
+  const [busy, setBusy] = useState(false)
+  const send = async (cmd: string) => {
+    setBusy(true); setMsg(null)
+    try {
+      const r = await apiPost<{ made?: number; left?: number; card?: typeof card }>('admin', { pin, cmd }, 1)
+      if (cmd === 'pairShuffle') setMsg(`จับคู่ใหม่ ${r.made ?? 0} คู่${r.left ? ` เหลือรอ ${r.left} คน` : ''}`)
+      if (cmd === 'pairAdminCard') setCard(r.card ?? null)
+      if (cmd === 'pairReset') { setCard(undefined); setMsg('รีเซ็ตเกมหาคู่แล้ว') }
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : 'ผิดพลาด')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const CardIcon = card?.cat ? PAIR_ICONS[card.cat] : null
+  return (
+    <>
+      <button className="btn primary sm" disabled={busy} onClick={() => send('pairShuffle')}><Shuffle size={16} /> สุ่มคู่</button>
+      <p className="muted" style={{ fontSize: '0.8rem' }}>สุ่มเฉพาะคนที่ยังไม่มีคู่ ถ้าคนเป็นเลขคี่ พี่แอดมินจะเป็นคู่ให้คนที่เหลือ</p>
+      <button className="btn sm" disabled={busy} onClick={() => send('pairAdminCard')}><IdCard size={16} /> การ์ดของพี่แอดมิน</button>
+      {card === null && <p className="muted">พี่แอดมินยังไม่มีคู่</p>}
+      {card && (
+        <div className="card" style={{ padding: 12, boxShadow: 'none' }}>
+          <b>พี่แอดมินคือ {ROLE_NAME[card.role]}</b>
+          {CardIcon && <div className="center" style={{ marginTop: 8 }}><CardIcon size={64} /></div>}
+          {card.features && <ol style={{ margin: '6px 0 0 20px' }}>{card.features.map((f) => <li key={f}>{f}</li>)}</ol>}
+        </div>
+      )}
+      <button className="btn sm" disabled={busy} onClick={() => confirm('เฉลยคู่บนจอใหญ่? หลังเฉลยน้องจะเลือกคู่ไม่ได้แล้ว') && send('pairReveal')}><Eye size={16} /> เฉลยคู่</button>
+      <button className="btn ghost sm" disabled={busy} onClick={() => confirm('ล้างข้อมูลเกมหาคู่ทั้งหมด?') && send('pairReset')}><RotateCcw size={14} /> รีเซ็ตเกมหาคู่</button>
+      {msg && <p className="muted">{msg}</p>}
+    </>
+  )
+}

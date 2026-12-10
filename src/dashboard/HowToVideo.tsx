@@ -10,26 +10,26 @@ import { GAMES, GAME_TITLE } from '../config'
   กดเล่น / หยุด / ย้อน / ข้าม ได้ และเล่นต่อฉากถัดไปเอง
 */
 
-interface Scene {
+export interface Scene {
   title: string
   caption: string
   ms: number
   render: (t: number) => ReactNode
 }
 
-const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x))
+export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 // 0→1 ระหว่างเวลา from..to (ms)
-const prog = (t: number, from: number, to: number) => clamp((t - from) / (to - from))
-const typed = (text: string, t: number, start: number, perChar = 140) =>
+export const prog = (t: number, from: number, to: number) => clamp((t - from) / (to - from))
+export const typed = (text: string, t: number, start: number, perChar = 140) =>
   text.slice(0, Math.max(0, Math.floor((t - start) / perChar)))
-const fadeUp = (t: number, at: number): React.CSSProperties => {
+export const fadeUp = (t: number, at: number): React.CSSProperties => {
   const p = prog(t, at, at + 400)
   return { opacity: p, transform: `translateY(${(1 - p) * 14}px)` }
 }
 
 /* ───────── ชิ้นส่วน UI จำลอง ───────── */
 
-function Phone({ children }: { children: ReactNode }) {
+export function Phone({ children }: { children: ReactNode }) {
   return (
     <div className="htp-phone">
       <div className="htp-notch" />
@@ -38,7 +38,7 @@ function Phone({ children }: { children: ReactNode }) {
   )
 }
 
-function FakeInput({ label, value, focus }: { label: string; value: string; focus?: boolean }) {
+export function FakeInput({ label, value, focus }: { label: string; value: string; focus?: boolean }) {
   return (
     <div>
       <div className="htp-label">{label}</div>
@@ -47,13 +47,13 @@ function FakeInput({ label, value, focus }: { label: string; value: string; focu
   )
 }
 
-function FakeBtn({ children, pressed, dim }: { children: ReactNode; pressed?: boolean; dim?: boolean }) {
+export function FakeBtn({ children, pressed, dim }: { children: ReactNode; pressed?: boolean; dim?: boolean }) {
   return <div className={`htp-btn ${pressed ? 'pressed' : ''} ${dim ? 'dim' : ''}`}>{children}</div>
 }
 
 /* ───────── ฉาก ───────── */
 
-const SCENES: Scene[] = [
+export const TRAIN_SCENES: Scene[] = [
   {
     title: 'โจทย์ของเรา',
     caption: 'น้องคือวิศวกร AI ต้องจูนโมเดลกล้องอุทยานแห่งชาติ ให้แยกสัตว์และยานพาหนะ 10 ประเภทได้แม่นที่สุด',
@@ -76,7 +76,7 @@ const SCENES: Scene[] = [
   },
   {
     title: 'ล็อกอิน แล้วตั้งชื่อเล่น',
-    caption: 'สแกน QR บนจอนี้ ใส่ชื่อผู้ใช้กับรหัสที่พี่แจก แล้วตั้งชื่อเล่นที่จะขึ้นบนจอใหญ่',
+    caption: 'สแกน QR บนจอนี้ ใส่รหัสเกม 6710110589 แล้วล็อกอินด้วยบัญชีที่พี่แจก ตั้งชื่อเล่นที่จะขึ้นบนจอใหญ่',
     ms: 8000,
     render: (t) => {
       const nick = t > 4300
@@ -292,7 +292,8 @@ const SCENES: Scene[] = [
 
 /* ───────── ตัวเล่น ───────── */
 
-export function HowToVideo({ onClose }: { onClose: () => void }) {
+export function HowToVideo({ onClose, scenes = TRAIN_SCENES }: { onClose: () => void; scenes?: Scene[] }) {
+  const SCENES = scenes
   const [idx, setIdx] = useState(0)
   const [t, setT] = useState(0)
   const [playing, setPlaying] = useState(true)

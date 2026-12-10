@@ -227,13 +227,17 @@ interface Store {
   getPlayer(id: string): Promise<Player | null>
   setPlayer(p: Player): Promise<void>
   reset(): Promise<void>
+  kvGet<T>(k: string): Promise<T | null>
+  kvPut(k: string, v: unknown): Promise<void>
+  kvList<T>(prefix: string): Promise<T[]>
+  kvDelPrefix(prefix: string): Promise<void>
 }
 
 type Sql = ReturnType<typeof postgres>
 const g = globalThis as unknown as {
   __tymSql?: Sql
   __tymReady?: Promise<unknown>
-  __tymMem?: { state: GameState; players: Map<string, Player> }
+  __tymMem?: { state: GameState; players: Map<string, Player>; kv: Map<string, unknown> }
 }
 
 // Vercel + Supabase ใส่ POSTGRES_URL ให้เอง; ตัด query string ทิ้ง (มีค่าที่ postgres.js ไม่รู้จัก)
@@ -278,11 +282,24 @@ function makeStore(): Store {
         return rows[0]?.v ?? null
       },
       async setPlayer(p) { await put('player:' + p.id, p) },
-      async reset() { await ready(); await sql`delete from tym_kv` },
+      async reset() { await ready(); await sql`delete from tym_kv where k = 'state' or k like 'player:%'` },
+      async kvGet<T>(k: string) {
+        await ready()
+        const rows = await sql<{ v: T }[]>`select v from tym_kv where k = ${k}`
+        return rows[0]?.v ?? null
+      },
+      async kvPut(k, v) { await put(k, v) },
+      async kvList<T>(prefix: string) {
+        await ready()
+        const rows = await sql<{ v: T }[]>`select v from tym_kv where k like ${prefix + '%'}`
+        return rows.map((r) => r.v)
+      },
+      async kvDelPrefix(prefix) { await ready(); await sql`delete from tym_kv where k like ${prefix + '%'}` },
     }
   }
   // รันในเครื่องโดยไม่มีฐานข้อมูล: เก็บในหน่วยความจำ (หายเมื่อปิดเซิร์ฟเวอร์)
-  g.__tymMem ??= { state: structuredClone(INITIAL_STATE), players: new Map() }
+  g.__tymMem ??= { state: structuredClone(INITIAL_STATE), players: new Map(), kv: new Map() }
+  g.__tymMem.kv ??= new Map()
   const mem = g.__tymMem
   return {
     async getState() { return structuredClone(mem.state) },
@@ -291,6 +308,10 @@ function makeStore(): Store {
     async getPlayer(id) { const p = mem.players.get(id); return p ? structuredClone(p) : null },
     async setPlayer(p) { mem.players.set(p.id, structuredClone(p)) },
     async reset() { mem.state = structuredClone(INITIAL_STATE); mem.players.clear() },
+    async kvGet<T>(k: string) { const v = mem.kv.get(k); return v === undefined ? null : (structuredClone(v) as T) },
+    async kvPut(k, v) { mem.kv.set(k, structuredClone(v)) },
+    async kvList<T>(prefix: string) { return [...mem.kv.entries()].filter(([k]) => k.startsWith(prefix)).map(([, v]) => structuredClone(v) as T) },
+    async kvDelPrefix(prefix) { for (const k of [...mem.kv.keys()]) if (k.startsWith(prefix)) mem.kv.delete(k) },
   }
 }
 
@@ -379,6 +400,199 @@ function boardView(players: Player[], phase: Phase) {
   return rows.sort((a, b) => a.joinedAt - b.joinedAt)
 }
 
+/* ───────────────────────── เกมที่ 2: Encoder–Decoder (หาคู่) ───────────────────────── */
+
+// รหัสเข้าเกม (หน้าแรกของเว็บ)
+const GAME_CODES: Record<string, 'train' | 'pair'> = { '6710110589': 'train', '6710110055': 'pair' }
+
+// ประเภทรูป: Encoder ได้รูป (ไอคอน) ส่วน Decoder ได้ feature ของรูปนั้น
+export const PAIR_CATS: { key: string; name: string; features: string[] }[] = [
+  { key: 'airplane', name: 'เครื่องบิน', features: ['บินได้', 'มีปีกแต่ไม่มีขน', 'ตอนขึ้นเสียงดังมาก'] },
+  { key: 'car', name: 'รถยนต์', features: ['มี 4 ล้อ', 'เล็กกว่ารถบรรทุก', 'ขับไปเที่ยวกับครอบครัว'] },
+  { key: 'bird', name: 'นก', features: ['บินได้', 'มีขน', 'ออกลูกเป็นไข่'] },
+  { key: 'cat', name: 'แมว', features: ['มีขนนุ่ม', 'ชอบนอนกลางวัน', 'ลับเล็บกับโซฟา'] },
+  { key: 'dog', name: 'หมา', features: ['มีขน', 'เฝ้าบ้าน', 'ดีใจแล้วกระดิกหาง'] },
+  { key: 'ship', name: 'เรือ', features: ['ลอยน้ำ', 'ตัวใหญ่มาก', 'มีสมอ'] },
+  { key: 'truck', name: 'รถบรรทุก', features: ['มีหลายล้อ', 'ขนของหนัก', 'คันใหญ่กว่ารถเก๋ง'] },
+  { key: 'rabbit', name: 'กระต่าย', features: ['หูยาว', 'เคลื่อนที่แบบกระโดด', 'ชอบกินผัก'] },
+  { key: 'squirrel', name: 'กระรอก', features: ['หางฟู', 'ปีนต้นไม้เก่ง', 'ชอบกินถั่ว'] },
+  { key: 'turtle', name: 'เต่า', features: ['มีกระดอง', 'เดินช้า', 'อายุยืนมาก'] },
+]
+const PAIR_ADMIN = 'admin' // พี่แอดมินเป็นคู่ให้ เมื่อคนเป็นเลขคี่
+const PAIR_ADMIN_NAME = 'พี่แอดมิน'
+
+interface PairState { revealed: boolean; adminCard?: { role: 'enc' | 'dec'; cat: string; partner: string } }
+interface PairPlayer {
+  id: string
+  account: string
+  name: string
+  joinedAt: number
+  pairId?: string
+  partner?: string // id ของคู่ หรือ 'admin'
+  role?: 'enc' | 'dec'
+  cat?: string
+  pick?: string
+  pickedAt?: number
+}
+
+const shuffleArr = <T,>(a: T[]) => {
+  const b = [...a]
+  for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]] }
+  return b
+}
+const pName = (players: PairPlayer[], id?: string) => (id === PAIR_ADMIN ? PAIR_ADMIN_NAME : players.find((p) => p.id === id)?.name ?? null)
+
+function pairMeView(p: PairPlayer, players: PairPlayer[], st: PairState) {
+  const cat = PAIR_CATS.find((c) => c.key === p.cat)
+  return {
+    id: p.id,
+    name: p.name,
+    paired: !!p.partner,
+    role: p.role ?? null,
+    // Encoder เห็นแค่รูป Decoder เห็นแค่ feature
+    cat: p.role === 'enc' ? p.cat ?? null : null,
+    features: p.role === 'dec' ? cat?.features ?? null : null,
+    pick: p.pick ?? null,
+    pickName: pName(players, p.pick),
+    result: st.revealed && p.partner
+      ? { correct: p.pick === p.partner, partnerName: pName(players, p.partner), cat: p.cat, catName: cat?.name ?? '' }
+      : null,
+  }
+}
+
+async function handlePair(action: string, body: Record<string, unknown>, query: Record<string, unknown>, res: Res, store: Store, now: number): Promise<boolean> {
+  const st = (await store.kvGet<PairState>('pair:state')) ?? { revealed: false }
+  const players = (await store.kvList<PairPlayer>('pp:')).sort((a, b) => a.joinedAt - b.joinedAt)
+  const save = (p: PairPlayer) => store.kvPut('pp:' + p.id, p)
+  const named = players.filter((p) => p.name)
+
+  if (action === 'pstate') {
+    const me = players.find((p) => p.id === String(query.pid ?? ''))
+    const options = named.filter((p) => p.id !== me?.id).map((p) => ({ id: p.id, name: p.name }))
+    options.push({ id: PAIR_ADMIN, name: PAIR_ADMIN_NAME })
+    res.status(200).json({ revealed: st.revealed, me: me ? pairMeView(me, players, st) : null, options, serverNow: now })
+    return true
+  }
+
+  if (action === 'pboard') {
+    const pairs = st.revealed ? buildPairs(players, st) : []
+    res.status(200).json({
+      revealed: st.revealed,
+      players: named.map((p) => ({ id: p.id, name: p.name, paired: !!p.partner, picked: !!p.pick })),
+      waiting: players.filter((p) => !p.name).length,
+      pairs,
+      serverNow: now,
+    })
+    return true
+  }
+
+  if (action === 'psetName') {
+    const p = players.find((q) => q.id === String(body.pid ?? ''))
+    if (!p) { bad(res, 'ไม่พบผู้เล่น', 404); return true }
+    const name = String(body.name ?? '').trim().slice(0, 20)
+    if (!name) { bad(res, 'กรุณาใส่ชื่อเล่น'); return true }
+    if (name === PAIR_ADMIN_NAME || players.some((q) => q.id !== p.id && q.name.toLowerCase() === name.toLowerCase())) { bad(res, 'ชื่อนี้มีคนใช้แล้ว ลองชื่ออื่นนะ'); return true }
+    p.name = name
+    await save(p)
+    res.status(200).json({ ok: true })
+    return true
+  }
+
+  if (action === 'ppick') {
+    const p = players.find((q) => q.id === String(body.pid ?? ''))
+    if (!p) { bad(res, 'ไม่พบผู้เล่น', 404); return true }
+    if (st.revealed) { bad(res, 'เฉลยไปแล้ว เลือกไม่ได้', 409); return true }
+    if (!p.partner) { bad(res, 'ยังไม่ได้สุ่มคู่ รอพี่ก่อนนะ', 409); return true }
+    if (p.pick) { bad(res, 'เลือกไปแล้ว เลือกได้ครั้งเดียว', 409); return true }
+    const target = String(body.target ?? '')
+    if (target === p.id || (target !== PAIR_ADMIN && !named.some((q) => q.id === target))) { bad(res, 'เลือกคนนี้ไม่ได้'); return true }
+    p.pick = target
+    p.pickedAt = now
+    await save(p)
+    res.status(200).json({ ok: true })
+    return true
+  }
+
+  if (action === 'admin' && String(body.cmd ?? '').startsWith('pair')) {
+    if (String(body.pin ?? '') !== adminPin()) { bad(res, 'รหัสแอดมินไม่ถูกต้อง', 401); return true }
+    const cmd = String(body.cmd)
+    if (cmd === 'pairShuffle') {
+      if (st.revealed) { bad(res, 'เฉลยไปแล้ว ถ้าจะเล่นใหม่ให้รีเซ็ตเกมหาคู่', 409); return true }
+      const free = shuffleArr(named.filter((p) => !p.partner))
+      const used = new Set(players.map((p) => p.cat).filter(Boolean) as string[])
+      if (st.adminCard) used.add(st.adminCard.cat)
+      const nextCat = () => {
+        const fresh = PAIR_CATS.filter((c) => !used.has(c.key))
+        const c = (fresh.length ? shuffleArr(fresh) : shuffleArr(PAIR_CATS))[0]
+        used.add(c.key)
+        return c.key
+      }
+      let made = 0
+      while (free.length >= 2) {
+        const a = free.pop()!, b = free.pop()!
+        const cat = nextCat()
+        const pairId = crypto.randomUUID()
+        const encFirst = Math.random() < 0.5
+        Object.assign(a, { pairId, partner: b.id, role: encFirst ? 'enc' : 'dec', cat })
+        Object.assign(b, { pairId, partner: a.id, role: encFirst ? 'dec' : 'enc', cat })
+        await save(a); await save(b)
+        made++
+      }
+      if (free.length === 1 && !st.adminCard) {
+        const a = free.pop()!
+        const cat = nextCat()
+        const role: 'enc' | 'dec' = Math.random() < 0.5 ? 'enc' : 'dec'
+        Object.assign(a, { pairId: crypto.randomUUID(), partner: PAIR_ADMIN, role, cat })
+        await save(a)
+        st.adminCard = { role: role === 'enc' ? 'dec' : 'enc', cat, partner: a.id }
+        await store.kvPut('pair:state', st)
+        made++
+      }
+      res.status(200).json({ ok: true, made, left: free.length })
+      return true
+    }
+    if (cmd === 'pairAdminCard') {
+      const c = st.adminCard
+      const cat = c && PAIR_CATS.find((x) => x.key === c.cat)
+      res.status(200).json({ card: c && cat ? { role: c.role, cat: c.role === 'enc' ? cat.key : null, features: c.role === 'dec' ? cat.features : null } : null })
+      return true
+    }
+    if (cmd === 'pairReveal') {
+      st.revealed = true
+      await store.kvPut('pair:state', st)
+      res.status(200).json({ ok: true })
+      return true
+    }
+    if (cmd === 'pairReset') {
+      await store.kvDelPrefix('pp:')
+      await store.kvPut('pair:state', { revealed: false })
+      res.status(200).json({ ok: true })
+      return true
+    }
+    bad(res, 'ไม่รู้จักคำสั่ง')
+    return true
+  }
+  return false
+}
+
+function buildPairs(players: PairPlayer[], st: PairState) {
+  const seen = new Set<string>()
+  const out: { cat: string; catName: string; features: string[]; members: { name: string; role: string; correct: boolean; pickName: string | null }[] }[] = []
+  for (const p of players) {
+    if (!p.partner || !p.pairId || seen.has(p.pairId)) continue
+    seen.add(p.pairId)
+    const cat = PAIR_CATS.find((c) => c.key === p.cat)!
+    const members = [{ name: p.name, role: p.role!, correct: p.pick === p.partner, pickName: pName(players, p.pick) }]
+    if (p.partner === PAIR_ADMIN) members.push({ name: PAIR_ADMIN_NAME, role: st.adminCard?.role ?? 'enc', correct: true, pickName: p.name })
+    else {
+      const q = players.find((x) => x.id === p.partner)
+      if (q) members.push({ name: q.name, role: q.role!, correct: q.pick === q.partner, pickName: pName(players, q.pick) })
+    }
+    out.push({ cat: cat.key, catName: cat.name, features: cat.features, members })
+  }
+  return out
+}
+
 /* ───────────────────────── handler ───────────────────────── */
 
 interface Req { method?: string; query: Record<string, string | string[] | undefined>; body?: Record<string, unknown> }
@@ -399,8 +613,16 @@ export default async function handler(req: Req, res: Res) {
     return res.status(200).json({ code: st.code, game: st.game, name: GAME_NAME[st.game], index: STATIONS.indexOf(st) + 1 })
   }
 
+  // รหัสเข้าเกมหน้าแรก: ไม่ต้องแตะฐานข้อมูล
+  if (action === 'gameCode') {
+    const game = GAME_CODES[String(body.code ?? '').trim()]
+    if (!game) return bad(res, 'รหัสเกมไม่ถูกต้อง')
+    return res.status(200).json({ game })
+  }
+
   const store = makeStore()
   try {
+    if (await handlePair(action, body, req.query as Record<string, unknown>, res, store, now)) return
     const state = await loadState(store, now)
     const common = { phase: state.phase, timer: { ...state.timer, remainingMs: timerRemaining(state.timer, now) }, serverNow: now }
 
@@ -426,6 +648,18 @@ export default async function handler(req: Req, res: Res) {
       }
       const acc = ACCOUNTS.find((a) => a.user.toLowerCase() === user)
       if (!acc || acc.pass !== pass) return bad(res, 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง', 401)
+      const game = body.game === 'pair' ? 'pair' : 'train'
+      const pairPlayers = await store.kvList<PairPlayer>('pp:')
+      const inPair = pairPlayers.find((p) => p.account === acc.user)
+      // บัญชีหนึ่งอยู่ได้เกมเดียว เปลี่ยนเกมไม่ได้
+      if (game === 'pair') {
+        if ((await store.getPlayers()).some((p) => p.account === acc.user)) return bad(res, 'บัญชีนี้อยู่ในอีกเกมแล้ว', 409)
+        if (inPair) return res.status(200).json({ pid: inPair.id })
+        const p: PairPlayer = { id: crypto.randomUUID(), account: acc.user, name: '', joinedAt: now }
+        await store.kvPut('pp:' + p.id, p)
+        return res.status(200).json({ pid: p.id })
+      }
+      if (inPair) return bad(res, 'บัญชีนี้อยู่ในอีกเกมแล้ว', 409)
       const players = await store.getPlayers()
       const mine = players.find((p) => p.account === acc.user)
       if (mine) return res.status(200).json({ pid: mine.id })

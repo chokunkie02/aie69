@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import QRCode from 'qrcode'
 import { HowToVideo } from './HowToVideo'
+import { PairBoard, PairControls } from '../pair/PairBoard'
+import { PAIR_SUBTITLE, PAIR_TITLE } from '../pair/pairConfig'
+import { PAIR_SCENES } from '../pair/PairHowTo'
+
+type DashGame = 'train' | 'pair'
+const DASH_KEY = 'tym:dashGame'
 import {
   Clapperboard, Settings2, Play, Pause, Plus, Square, Trophy, Eye, RotateCcw, X, BookOpen, Gamepad2, Users, ClipboardList,
   LockOpen, Flame, Zap, Target, Moon, Coins, ArrowUp, ArrowDown, Image as ImageIcon, Lightbulb, Printer, Lock,
@@ -31,19 +37,26 @@ export default function Dashboard() {
   const now = useNow(b?.serverNow)
   const left = timerLeft(b?.timer, now)
   const [howTo, setHowTo] = useState(false)
+  const [dg, setDgState] = useState<DashGame>(() => (localStorage.getItem(DASH_KEY) === 'pair' ? 'pair' : 'train'))
+  const setDg = (g: DashGame) => { localStorage.setItem(DASH_KEY, g); setDgState(g) }
+  const isPair = dg === 'pair'
 
   return (
     <div className="app wide">
       <header className="row between wrap" style={{ marginBottom: 22, gap: 16 }}>
         <div>
-          <h1 className="dash-title">{GAME_TITLE}</h1>
-          <p className="subtitle" style={{ fontSize: '1.1rem' }}>{GAME_SUBTITLE}</p>
+          <div className="row" style={{ gap: 6, marginBottom: 10 }}>
+            <button className={`btn sm ${!isPair ? 'selected' : 'ghost'}`} onClick={() => setDg('train')}>เกม 1: TRAIN YOUR MODEL</button>
+            <button className={`btn sm ${isPair ? 'selected' : 'ghost'}`} onClick={() => setDg('pair')}>เกม 2: หาคู่</button>
+          </div>
+          <h1 className="dash-title">{isPair ? PAIR_TITLE : GAME_TITLE}</h1>
+          <p className="subtitle" style={{ fontSize: '1.1rem' }}>{isPair ? PAIR_SUBTITLE : GAME_SUBTITLE}</p>
         </div>
         {b && (
           <div className="row" style={{ gap: 14 }}>
             <button className="btn primary" onClick={() => setHowTo(true)}><Clapperboard size={20} /> วิธีการเล่น</button>
-            <span className="pill" style={{ fontSize: '1rem', padding: '6px 16px' }}>{PHASE_LABEL[b.phase]}</span>
-            {(b.phase === 'play' || b.phase === 'lobby') && (
+            {!isPair && <span className="pill" style={{ fontSize: '1rem', padding: '6px 16px' }}>{PHASE_LABEL[b.phase]}</span>}
+            {!isPair && (b.phase === 'play' || b.phase === 'lobby') && (
               <div className="card" style={{ padding: '8px 22px' }}>
                 <div className="big-timer" style={{ fontSize: '2.6rem', color: left < 60_000 && b.phase === 'play' ? 'var(--bad)' : 'var(--primary)' }}>{fmtTime(left)}</div>
               </div>
@@ -52,7 +65,7 @@ export default function Dashboard() {
         )}
       </header>
 
-      {!b ? (
+      {isPair ? <PairBoard /> : !b ? (
         <p className="muted center">{poll.error ?? 'กำลังโหลด...'}</p>
       ) : (
         <div className="fade-in" key={b.phase}>
@@ -64,8 +77,8 @@ export default function Dashboard() {
         </div>
       )}
       {poll.error && b && <p className="error" style={{ marginTop: 12 }}><AlertTriangle size={14} style={{ verticalAlign: -2 }} /> {poll.error}</p>}
-      <Controls board={b} onChange={poll.refresh} />
-      {howTo && <HowToVideo onClose={() => setHowTo(false)} />}
+      <Controls board={b} onChange={poll.refresh} game={dg} />
+      {howTo && <HowToVideo key={dg} scenes={isPair ? PAIR_SCENES : undefined} onClose={() => setHowTo(false)} />}
     </div>
   )
 }
@@ -117,6 +130,8 @@ function LobbyView({ board }: { board: BoardResp }) {
         <div className="card center">
           {qr && <img src={qr} alt="QR เข้าเกม" style={{ width: '100%', maxWidth: 360, borderRadius: 12 }} />}
           <p style={{ fontSize: '1.2rem', fontWeight: 500, marginTop: 8 }}>{url.replace(/^https?:\/\//, '').replace(/\/$/, '')}</p>
+          <div className="muted" style={{ marginTop: 10 }}><KeyRound size={16} style={{ verticalAlign: -3 }} /> รหัสเกม</div>
+          <div style={{ fontSize: '2.4rem', fontWeight: 800, letterSpacing: 4, color: 'var(--primary)' }}>6710110589</div>
         </div>
         <div className="card">
           <div className="card-title"><Users size={18} /> เข้าเกมแล้ว {board.playerCount} คน</div>
@@ -423,7 +438,7 @@ function AccountsPanel({ pin }: { pin: string }) {
 
 /* ───────────── ปุ่มคุมเกม ───────────── */
 
-function Controls({ board, onChange }: { board: BoardResp | null; onChange: () => void }) {
+function Controls({ board, onChange, game }: { board: BoardResp | null; onChange: () => void; game: DashGame }) {
   const [open, setOpen] = useState(false)
   const [pin, setPin] = useState(() => localStorage.getItem('tym:pin') ?? '')
   const [authed, setAuthed] = useState(false)
@@ -471,6 +486,7 @@ function Controls({ board, onChange }: { board: BoardResp | null; onChange: () =
           </>
         ) : (
           <>
+            {game === 'pair' ? <PairControls pin={pin} /> : (<>
             <div className="muted">ช่วงตอนนี้: <b>{phase && PHASE_LABEL[phase]}</b></div>
             {(phase === 'lobby' || phase === 'play') && (
               <>
@@ -498,9 +514,10 @@ function Controls({ board, onChange }: { board: BoardResp | null; onChange: () =
             {phase === 'leaderboard' && (
               <button className="btn accent sm" disabled={busy} onClick={() => send('reveal')}><Eye size={16} /> เฉลย Test Accuracy</button>
             )}
+            </>)}
             <AccountsPanel pin={pin} />
-            <a className="btn ghost sm" href="/print" target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}><Printer size={14} /> พิมพ์ QR ฐาน</a>
-            <button className="btn ghost sm" disabled={busy} onClick={() => confirm('ล้างข้อมูลทั้งหมด กลับไปเริ่มใหม่?') && send('reset')}><RotateCcw size={14} /> รีเซ็ตเกม</button>
+            {game === 'train' && <a className="btn ghost sm" href="/print" target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}><Printer size={14} /> พิมพ์ QR ฐาน</a>}
+            {game === 'train' && <button className="btn ghost sm" disabled={busy} onClick={() => confirm('ล้างข้อมูลเกม TRAIN YOUR MODEL ทั้งหมด กลับไปเริ่มใหม่?') && send('reset')}><RotateCcw size={14} /> รีเซ็ตเกม 1</button>}
           </>
         )}
         {msg && <p className="error">{msg}</p>}

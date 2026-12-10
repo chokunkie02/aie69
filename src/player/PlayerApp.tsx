@@ -54,7 +54,7 @@ export default function PlayerApp() {
   const left = timerLeft(state.timer, now)
 
   if (!me.name) {
-    return <SetNickname pid={pid} onDone={(m) => poll.setData({ ...state, me: m })} onLogout={() => { localStorage.removeItem(PID_KEY); setPid(null) }} />
+    return <SetNickname pid={pid} onDone={(m) => { if (m) poll.setData({ ...state, me: m }) }} onLogout={() => { localStorage.removeItem(PID_KEY); setPid(null) }} />
   }
 
   return (
@@ -76,7 +76,7 @@ export default function PlayerApp() {
   )
 }
 
-function Join({ phase, onJoined }: { phase: string; onJoined: (pid: string) => void }) {
+export function Join({ phase, onJoined, game = 'train', title = GAME_TITLE, subtitle = GAME_SUBTITLE }: { phase: string; onJoined: (pid: string) => void; game?: 'train' | 'pair'; title?: string; subtitle?: string }) {
   const [user, setUser] = useState('')
   const [pass, setPass] = useState('')
   const [err, setErr] = useState<string | null>(null)
@@ -86,7 +86,7 @@ function Join({ phase, onJoined }: { phase: string; onJoined: (pid: string) => v
     if (!user.trim() || !pass || busy) return
     setBusy(true); setErr(null)
     try {
-      const r = await apiPost<{ pid?: string; admin?: boolean; pin?: string }>('login', { user: user.trim(), pass }, 1)
+      const r = await apiPost<{ pid?: string; admin?: boolean; pin?: string }>('login', { user: user.trim(), pass, game }, 1)
       if (r.admin && r.pin) {
         localStorage.setItem('tym:pin', r.pin)
         window.location.href = '/dashboard'
@@ -103,8 +103,8 @@ function Join({ phase, onJoined }: { phase: string; onJoined: (pid: string) => v
     <div className="app" style={{ paddingTop: 60 }}>
       <header className="header">
         <div className="logo-badge"><Bot size={34} /></div>
-        <h1 className="title">{GAME_TITLE}</h1>
-        <p className="subtitle">{GAME_SUBTITLE}</p>
+        <h1 className="title">{title}</h1>
+        <p className="subtitle">{subtitle}</p>
       </header>
       <div className="card stack">
         {closed && <p className="center muted">เกมรอบนี้ปิดรับผู้เล่นใหม่แล้ว (คนที่มีบัญชีในเกมแล้วยังเข้าดูผลได้)</p>}
@@ -121,7 +121,7 @@ function Join({ phase, onJoined }: { phase: string; onJoined: (pid: string) => v
 }
 
 /* ล็อกอินครั้งแรก: ให้น้องตั้งชื่อเล่นที่จะโชว์บนจอ */
-function SetNickname({ pid, onDone, onLogout }: { pid: string; onDone: (me: Me) => void; onLogout: () => void }) {
+export function SetNickname({ pid, onDone, onLogout, action = 'setName' }: { pid: string; onDone: (me?: Me) => void; onLogout: () => void; action?: string }) {
   const [name, setName] = useState('')
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -129,7 +129,7 @@ function SetNickname({ pid, onDone, onLogout }: { pid: string; onDone: (me: Me) 
     if (!name.trim() || busy) return
     setBusy(true); setErr(null)
     try {
-      const r = await apiPost<{ me: Me }>('setName', { pid, name: name.trim() })
+      const r = await apiPost<{ me?: Me }>(action, { pid, name: name.trim() })
       onDone(r.me)
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'ตั้งชื่อไม่สำเร็จ')
