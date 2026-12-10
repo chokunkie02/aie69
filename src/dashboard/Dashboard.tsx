@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import QRCode from 'qrcode'
+import { HowToVideo } from './HowToVideo'
 import {
-  Settings2, Play, Pause, Plus, Square, Trophy, Eye, RotateCcw, X, BookOpen, Gamepad2, Users, ClipboardList,
+  Clapperboard, Settings2, Play, Pause, Plus, Square, Trophy, Eye, RotateCcw, X, BookOpen, Gamepad2, Users, ClipboardList,
   LockOpen, Flame, Zap, Target, Moon, Coins, ArrowUp, ArrowDown, Image as ImageIcon, Lightbulb, Printer, Lock,
   Plane, Car, Bird, Cat, Dog, Ship, Truck, AlertTriangle, KeyRound, type LucideIcon,
 } from 'lucide-react'
@@ -29,6 +30,7 @@ export default function Dashboard() {
   const b = poll.data
   const now = useNow(b?.serverNow)
   const left = timerLeft(b?.timer, now)
+  const [howTo, setHowTo] = useState(false)
 
   return (
     <div className="app wide">
@@ -39,6 +41,7 @@ export default function Dashboard() {
         </div>
         {b && (
           <div className="row" style={{ gap: 14 }}>
+            <button className="btn primary" onClick={() => setHowTo(true)}><Clapperboard size={20} /> วิธีการเล่น</button>
             <span className="pill" style={{ fontSize: '1rem', padding: '6px 16px' }}>{PHASE_LABEL[b.phase]}</span>
             {(b.phase === 'play' || b.phase === 'lobby') && (
               <div className="card" style={{ padding: '8px 22px' }}>
@@ -62,6 +65,7 @@ export default function Dashboard() {
       )}
       {poll.error && b && <p className="error" style={{ marginTop: 12 }}><AlertTriangle size={14} style={{ verticalAlign: -2 }} /> {poll.error}</p>}
       <Controls board={b} onChange={poll.refresh} />
+      {howTo && <HowToVideo onClose={() => setHowTo(false)} />}
     </div>
   )
 }
