@@ -455,7 +455,16 @@ function pairMeView(p: PairPlayer, players: PairPlayer[], st: PairState) {
     pick: p.pick ?? null,
     pickName: pName(players, p.pick),
     result: st.revealed && p.partner
-      ? { correct: p.pick === p.partner, partnerName: pName(players, p.partner), cat: p.cat, catName: cat?.name ?? '' }
+      ? {
+          correct: p.pick === p.partner,
+          partnerName: pName(players, p.partner),
+          partnerRole: p.role === 'enc' ? 'dec' : 'enc',
+          // คู่ของน้องเลือกน้องถูกไหม (พี่แอดมินถือว่าเลือกถูกเสมอ)
+          partnerPickedMe: p.partner === PAIR_ADMIN ? true : players.find((q) => q.id === p.partner)?.pick === p.id,
+          cat: p.cat,
+          catName: cat?.name ?? '',
+          features: cat?.features ?? [],
+        }
       : null,
   }
 }

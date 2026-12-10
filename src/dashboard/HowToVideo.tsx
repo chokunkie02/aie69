@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Bot, Images, Sun, Tag, Timer, QrCode, ScanLine, Lock, LockOpen, Check, User, Trophy, Footprints,
   Play, Pause, SkipBack, SkipForward, RotateCcw, X, Clapperboard, Medal,
@@ -290,6 +290,30 @@ export const TRAIN_SCENES: Scene[] = [
   },
 ]
 
+/* ย่อภาพของฉากให้พอดีกรอบ (จอแนวตั้งของมือถือจะย่อลงเอง) */
+function FitBox({ children }: { children: ReactNode }) {
+  const outer = useRef<HTMLDivElement>(null)
+  const inner = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(1)
+  useLayoutEffect(() => {
+    const fit = () => {
+      const o = outer.current, i = inner.current
+      if (!o || !i || !i.offsetWidth || !i.offsetHeight) return
+      setScale(Math.min(1.25, o.clientWidth / i.offsetWidth, o.clientHeight / i.offsetHeight))
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    if (outer.current) ro.observe(outer.current)
+    if (inner.current) ro.observe(inner.current)
+    return () => ro.disconnect()
+  }, [])
+  return (
+    <div ref={outer} className="htp-visual">
+      <div ref={inner} className="htp-fit" style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>{children}</div>
+    </div>
+  )
+}
+
 /* ───────── ตัวเล่น ───────── */
 
 export function HowToVideo({ onClose, scenes = TRAIN_SCENES }: { onClose: () => void; scenes?: Scene[] }) {
@@ -350,7 +374,7 @@ export function HowToVideo({ onClose, scenes = TRAIN_SCENES }: { onClose: () => 
           <h2 className="htp-title">{scene.title}</h2>
           <p className="htp-caption">{scene.caption}</p>
         </div>
-        <div className="htp-visual">{scene.render(Math.min(t, scene.ms))}</div>
+        <FitBox>{scene.render(Math.min(t, scene.ms))}</FitBox>
       </div>
 
       <div className="htp-bottom">
@@ -374,5 +398,16 @@ export function HowToVideo({ onClose, scenes = TRAIN_SCENES }: { onClose: () => 
         </div>
       </div>
     </div>
+  )
+}
+
+/* ปุ่มเล็กบนมือถือน้อง: กดแล้วเปิดคลิปวิธีเล่นเต็มจอ */
+export function HowToButton({ scenes }: { scenes?: Scene[] }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button className="pill htp-open" onClick={() => setOpen(true)}><Clapperboard size={14} /> วิธีเล่น</button>
+      {open && <HowToVideo scenes={scenes} onClose={() => setOpen(false)} />}
+    </>
   )
 }

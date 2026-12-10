@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Loader2, Shuffle, User, Check, X, EyeOff, MessageCircle, Search, Hourglass, Image as ImageIcon, ListChecks } from 'lucide-react'
+import { Loader2, Shuffle, User, Check, X, EyeOff, MessageCircle, Search, Hourglass, Image as ImageIcon, ListChecks, Heart, HeartCrack } from 'lucide-react'
 import { apiGet, apiPost, usePoll } from '../lib/api'
 import { Join, SetNickname } from '../player/PlayerApp'
 import { PAIR_ICONS, PAIR_SUBTITLE, PAIR_TITLE, ROLE_NAME } from './pairConfig'
+import { HowToButton } from '../dashboard/HowToVideo'
+import { PAIR_SCENES } from './PairHowTo'
 
 const PID_KEY = 'tym:ppid'
 
@@ -15,7 +17,7 @@ interface PairMe {
   features: string[] | null
   pick: string | null
   pickName: string | null
-  result: { correct: boolean; partnerName: string | null; cat: string; catName: string } | null
+  result: { correct: boolean; partnerName: string | null; partnerRole: 'enc' | 'dec'; partnerPickedMe: boolean; cat: string; catName: string; features: string[] } | null
 }
 interface PairStateResp { revealed: boolean; me: PairMe | null; options: { id: string; name: string }[]; forPid?: string | null }
 
@@ -49,8 +51,9 @@ export default function PairApp() {
     <div className="app">
       <header className="header" style={{ marginBottom: 14 }}>
         <h1 className="title" style={{ fontSize: '1.4rem' }}>{PAIR_TITLE}</h1>
-        <div className="row" style={{ justifyContent: 'center', marginTop: 6 }}>
+        <div className="row" style={{ justifyContent: 'center', marginTop: 6, gap: 8 }}>
           <span className="pill"><User size={14} /> {me.name}</span>
+          <HowToButton scenes={PAIR_SCENES} />
         </div>
       </header>
       {!me.paired ? <Waiting /> : (
@@ -76,6 +79,7 @@ function Waiting() {
         <b className="card-title" style={{ marginBottom: 0 }}><ListChecks size={18} /> กติกา</b>
         <div className="row" style={{ alignItems: 'flex-start' }}><ImageIcon size={18} style={{ flex: '0 0 auto', marginTop: 3 }} /> <span><b>Encoder</b> ได้รูป ต้องอธิบายรูปเป็น feature ห้ามพูดชื่อตรงๆ</span></div>
         <div className="row" style={{ alignItems: 'flex-start' }}><Search size={18} style={{ flex: '0 0 auto', marginTop: 3 }} /> <span><b>Decoder</b> ได้ feature ต้องฟังแล้วหาคนที่ถือรูปที่ตรงกัน</span></div>
+        <div className="row" style={{ alignItems: 'flex-start' }}><Heart size={18} style={{ flex: '0 0 auto', marginTop: 3 }} /> <span>ทั้งสองฝั่ง (Encoder และ Decoder) ต้องเลือกชื่อคู่ของตัวเอง</span></div>
         <div className="row" style={{ alignItems: 'flex-start' }}><EyeOff size={18} style={{ flex: '0 0 auto', marginTop: 3 }} /> <span>ห้ามโชว์จอให้คนอื่นดู ต้องคุยกันเท่านั้น</span></div>
         <div className="row" style={{ alignItems: 'flex-start' }}><Check size={18} style={{ flex: '0 0 auto', marginTop: 3 }} /> <span>เจอคู่แล้วเลือกชื่อคู่ เลือกได้ครั้งเดียว</span></div>
       </div>
@@ -114,10 +118,11 @@ function Pick({ me, pid, options, onDone }: { me: PairMe; pid: string; options: 
   const [busy, setBusy] = useState(false)
   if (me.pick) {
     return (
-      <div className="card center">
-        <Hourglass size={30} color="#9d4edd" />
-        <h3 style={{ marginTop: 6 }}>เลือก {me.pickName} แล้ว</h3>
-        <p className="muted" style={{ marginTop: 4 }}>รอเฉลยบนจอใหญ่</p>
+      <div className="card center stack">
+        <Hourglass size={34} color="#9d4edd" style={{ alignSelf: 'center' }} />
+        <div className="muted">น้องเลือก</div>
+        <div style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--primary)' }}>{me.pickName}</div>
+        <p className="muted">รอพี่เฉลยบนจอใหญ่ ผลจะขึ้นที่มือถือนี้ด้วย</p>
       </div>
     )
   }
@@ -137,14 +142,20 @@ function Pick({ me, pid, options, onDone }: { me: PairMe; pid: string; options: 
   return (
     <div className="card stack">
       <b className="card-title" style={{ marginBottom: 0 }}><Search size={18} /> คู่ของน้องคือใคร</b>
-      <div className="pair-options">
+      <p className="muted" style={{ fontSize: '0.88rem' }}>{me.role === 'enc' ? 'หาคนที่ถือ feature ตรงกับรูปของน้อง' : 'หาคนที่ถือรูปตรงกับ feature ของน้อง'} แล้วแตะชื่อ</p>
+      <div className="pair-list">
         {options.map((o) => (
-          <button key={o.id} className={`btn sm ${sel === o.id ? 'selected' : ''}`} onClick={() => setSel(o.id)}>{o.name}</button>
+          <button key={o.id} className={`pair-choice ${sel === o.id ? 'on' : ''}`} onClick={() => setSel(o.id)}>
+            <span className="pair-radio">{sel === o.id && <Check size={16} />}</span>
+            {o.name}
+          </button>
         ))}
       </div>
-      <button className="btn primary block" disabled={!sel || busy} onClick={submit}>{sel ? `ยืนยัน: ${selName}` : 'เลือกชื่อคู่ก่อน'}</button>
-      <p className="muted center" style={{ fontSize: '0.85rem' }}>เลือกได้ครั้งเดียว ยืนยันแล้วเปลี่ยนไม่ได้</p>
-      {err && <p className="error">{err}</p>}
+      <div className="pair-sticky">
+        <button className="btn primary block" disabled={!sel || busy} onClick={submit}>{sel ? `ยืนยัน: ${selName}` : 'แตะชื่อคู่ก่อน'}</button>
+        <p className="muted center" style={{ fontSize: '0.8rem', marginTop: 6 }}>เลือกได้ครั้งเดียว ยืนยันแล้วเปลี่ยนไม่ได้</p>
+        {err && <p className="error">{err}</p>}
+      </div>
     </div>
   )
 }
@@ -152,12 +163,33 @@ function Pick({ me, pid, options, onDone }: { me: PairMe; pid: string; options: 
 function Result({ me }: { me: PairMe }) {
   const r = me.result!
   const Icon = PAIR_ICONS[r.cat] ?? ImageIcon
+  const both = r.correct && r.partnerPickedMe
   return (
-    <div className="card center stack pop" style={{ background: r.correct ? 'var(--good-soft)' : 'var(--bad-soft)' }}>
-      <div className="logo-badge" style={{ background: r.correct ? 'var(--good)' : 'var(--bad)' }}>{r.correct ? <Check size={34} /> : <X size={34} />}</div>
-      <h2>{r.correct ? 'จับคู่ถูก!' : 'ยังไม่ใช่'}</h2>
-      <p>คู่ของน้องคือ <b>{r.partnerName}</b>{!r.correct && me.pickName ? ` (น้องเลือก ${me.pickName})` : ''}</p>
-      <div className="row" style={{ justifyContent: 'center' }}><Icon size={28} /> <b>{r.catName}</b></div>
+    <div className="stack pop">
+      <div className={`pair-verdict ${r.correct ? 'ok' : 'no'}`}>
+        <div className="pair-verdict-ic">{r.correct ? <Check size={56} strokeWidth={3} /> : <X size={56} strokeWidth={3} />}</div>
+        <div className="pair-verdict-title">{r.correct ? 'ถูกต้อง!' : 'ไม่ถูก'}</div>
+        <div>{r.correct ? 'น้องจับคู่ถูก' : `น้องเลือก ${me.pickName ?? '(ไม่ได้เลือก)'}`}</div>
+      </div>
+
+      <div className="card stack">
+        <div className="muted center">คู่จริงของน้อง</div>
+        <div className="pair-duo">
+          <div className="pair-person"><b>{me.name}</b><span>{me.role ? ROLE_NAME[me.role] : ''}</span>{r.correct ? <Check size={18} className="ok" /> : <X size={18} className="no" />}</div>
+          <div className="pair-link">{both ? <Heart size={26} fill="#ff2e93" color="#ff2e93" /> : <HeartCrack size={26} color="#64748b" />}</div>
+          <div className="pair-person"><b>{r.partnerName}</b><span>{ROLE_NAME[r.partnerRole]}</span>{r.partnerPickedMe ? <Check size={18} className="ok" /> : <X size={18} className="no" />}</div>
+        </div>
+        <p className="center" style={{ fontSize: '0.92rem' }}>{both ? 'เลือกกันถูกทั้งสองฝั่ง' : r.partnerPickedMe ? 'คู่ของน้องเลือกน้องถูก' : 'คู่ของน้องไม่ได้เลือกน้อง'}</p>
+      </div>
+
+      <div className="card center stack">
+        <div className="muted">รูปของคู่นี้คือ</div>
+        <div className="pair-image" style={{ width: 130, height: 130 }}><Icon size={80} strokeWidth={1.6} /></div>
+        <div style={{ fontSize: '1.5rem', fontWeight: 800 }}>{r.catName}</div>
+        <div className="row wrap" style={{ justifyContent: 'center', gap: 6 }}>
+          {r.features.map((f) => <span key={f} className="pill">{f}</span>)}
+        </div>
+      </div>
     </div>
   )
 }

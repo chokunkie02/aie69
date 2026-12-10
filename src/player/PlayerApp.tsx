@@ -10,6 +10,7 @@ import {
 import { apiGet, apiPost, fmtTime, pct, timerLeft, useNow, usePoll, type Me, type StateResp } from '../lib/api'
 import { ScenarioCard, TrainChart, ChartLegend } from '../components/common'
 import { PickParam } from './PickParam'
+import { HowToButton } from '../dashboard/HowToVideo'
 import { BlurGame, DebugGame, type MiniGameProps } from '../games/QuizGames'
 import { MemoryGame } from '../games/NewGames'
 
@@ -64,6 +65,7 @@ export default function PlayerApp() {
         <div className="row" style={{ justifyContent: 'center', marginTop: 6, gap: 8 }}>
           <span className="pill"><User size={14} /> {me.name}</span>
           {state.phase === 'play' && <span className={`pill ${left < 60_000 ? 'bad' : ''}`}><Timer size={14} /> {fmtTime(left)}</span>}
+          <HowToButton />
         </div>
       </header>
       {state.phase === 'lobby' && <Lobby />}
