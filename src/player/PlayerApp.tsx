@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Lock, CheckCircle2, Loader2, User, Timer, Hourglass, Gamepad2, Settings2, Flame, Target, Moon, BookOpen,
   Coins, Zap, PartyPopper, Frown, QrCode, Bot, AlertTriangle, Monitor, RotateCcw,
@@ -81,14 +81,17 @@ export default function PlayerApp() {
 export function Join({ phase, onJoined, game = 'train', title = GAME_TITLE, subtitle = GAME_SUBTITLE }: { phase: string; onJoined: (pid: string) => void; game?: 'train' | 'pair'; title?: string; subtitle?: string }) {
   const [user, setUser] = useState('')
   const [pass, setPass] = useState('')
+  const [adminMode, setAdminMode] = useState(false)
+  const field = useRef<HTMLInputElement>(null)
+  useEffect(() => { field.current?.focus() }, [adminMode])
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const closed = phase !== 'lobby' && phase !== 'play'
   const submit = async () => {
-    if (!user.trim() || !pass || busy) return
+    if (busy || (adminMode ? !pass : !user.trim())) return
     setBusy(true); setErr(null)
     try {
-      const r = await apiPost<{ pid?: string; admin?: boolean; pin?: string }>('login', { user: user.trim(), pass, game }, 1)
+      const r = await apiPost<{ pid?: string; admin?: boolean; pin?: string }>('login', adminMode ? { user: 'admin', pass, game } : { user: user.trim(), game }, 1)
       if (r.admin && r.pin) {
         localStorage.setItem('tym:pin', r.pin)
         window.location.href = '/dashboard'
@@ -110,13 +113,21 @@ export function Join({ phase, onJoined, game = 'train', title = GAME_TITLE, subt
       </header>
       <div className="card stack">
         {closed && <p className="center muted">เกมรอบนี้ปิดรับผู้เล่นใหม่แล้ว (คนที่มีบัญชีในเกมแล้วยังเข้าดูผลได้)</p>}
-        <label className="muted">ชื่อผู้ใช้</label>
-        <input className="input" autoCapitalize="none" autoCorrect="off" autoComplete="username" maxLength={30} value={user} onChange={(e) => { setUser(e.target.value); setErr(null) }} onKeyDown={(e) => e.key === 'Enter' && submit()} autoFocus />
-        <label className="muted">รหัสผ่าน</label>
-        <input className="input" type="password" autoComplete="current-password" maxLength={40} value={pass} onChange={(e) => { setPass(e.target.value); setErr(null) }} onKeyDown={(e) => e.key === 'Enter' && submit()} />
-        <button className="btn primary block" disabled={!user.trim() || !pass || busy} onClick={submit}>เข้าสู่ระบบ</button>
+        {adminMode ? (
+          <>
+            <label className="muted">รหัสแอดมิน</label>
+            <input ref={field} className="input" type="password" autoComplete="current-password" maxLength={40} value={pass} onChange={(e) => { setPass(e.target.value); setErr(null) }} onKeyDown={(e) => e.key === 'Enter' && submit()} />
+            <button className="btn primary block" disabled={!pass || busy} onClick={submit}>เข้าหน้าแอดมิน</button>
+          </>
+        ) : (
+          <>
+            <label className="muted">รหัสนักศึกษา</label>
+            <input ref={field} className="input sid-input" inputMode="numeric" autoComplete="off" placeholder="เช่น 6910110036" maxLength={12} value={user} onChange={(e) => { setUser(e.target.value.replace(/D/g, '')); setErr(null) }} onKeyDown={(e) => e.key === 'Enter' && submit()} />
+            <button className="btn primary block" disabled={!user.trim() || busy} onClick={submit}>เข้าเกม</button>
+          </>
+        )}
         {err && <p className="error">{err}</p>}
-        <p className="muted center" style={{ fontSize: '0.85rem' }}>ชื่อผู้ใช้และรหัสผ่าน พี่จะแจกให้</p>
+        <button type="button" className="link-btn" onClick={() => { setAdminMode(!adminMode); setErr(null); setPass('') }}>{adminMode ? 'กลับไปใส่รหัสนักศึกษา' : 'พี่แอดมิน'}</button>
       </div>
     </div>
   )

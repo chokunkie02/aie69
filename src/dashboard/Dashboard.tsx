@@ -92,7 +92,7 @@ function LobbyView({ board }: { board: BoardResp }) {
     QRCode.toDataURL(url, { width: 560, margin: 1, color: { dark: '#1e293b', light: '#ffffff' } }).then(setQr)
   }, [url])
   const steps = [
-    { t: 'สแกน QR บนจอนี้ แล้วล็อกอิน', d: 'ใช้ชื่อผู้ใช้กับรหัสที่พี่แจก เล่นคนเดียวด้วยมือถือตัวเอง' },
+    { t: 'สแกน QR บนจอนี้ แล้วล็อกอิน', d: 'ใส่รหัสเกม แล้วใส่รหัสนักศึกษาของตัวเอง เล่นคนเดียวด้วยมือถือตัวเอง' },
     { t: 'อ่านโจทย์ให้ดี', d: 'ข้อมูลในโจทย์คือคำใบ้ว่าควรตั้งค่าโมเดลยังไง' },
     { t: 'เดินหา QR ทั้ง 5 ฐาน', d: 'สแกนแล้วได้รหัส 4 หลัก เอามาใส่ในเกมเพื่อปลดล็อกมินิเกมของฐานนั้น' },
     { t: 'เล่นมินิเกมให้ผ่าน แล้วตั้งค่าภายใน 10 วินาที', d: 'ไม่ผ่านเล่นใหม่ได้ไม่จำกัด แต่ถ้าหมดเวลาก่อน = ใช้ค่าเริ่มต้นแย่ๆ' },
@@ -389,9 +389,9 @@ function Explanations() {
   )
 }
 
-/* ───────────── บัญชีให้พี่แจกน้อง ───────────── */
+/* ───────────── รายชื่อรหัสนักศึกษา ใครเข้าแล้วบ้าง ───────────── */
 
-interface Account { user: string; pass: string; used: boolean; name: string | null }
+interface Account { user: string; used: boolean; name: string | null; game: 'train' | 'pair' | null }
 
 function AccountsPanel({ pin }: { pin: string }) {
   const [list, setList] = useState<Account[] | null>(null)
@@ -408,7 +408,7 @@ function AccountsPanel({ pin }: { pin: string }) {
   if (!list) {
     return (
       <>
-        <button className="btn sm" onClick={load}><KeyRound size={14} /> แสดงบัญชีน้อง</button>
+        <button className="btn sm" onClick={load}><KeyRound size={14} /> รายชื่อรหัสนักศึกษา</button>
         {err && <p className="error">{err}</p>}
       </>
     )
@@ -417,7 +417,7 @@ function AccountsPanel({ pin }: { pin: string }) {
   return (
     <div className="stack" style={{ gap: 6 }}>
       <div className="row between">
-        <b style={{ fontSize: '0.95rem' }}>บัญชีน้อง (ว่าง {free}/{list.length})</b>
+        <b style={{ fontSize: '0.95rem' }}>เข้าแล้ว {list.length - free}/{list.length} คน</b>
         <div className="row" style={{ gap: 4 }}>
           <button className="btn ghost sm" onClick={load} title="โหลดใหม่"><RotateCcw size={14} /></button>
           <button className="btn ghost sm" onClick={() => setList(null)}>ซ่อน</button>
@@ -427,8 +427,8 @@ function AccountsPanel({ pin }: { pin: string }) {
         {list.map((a) => (
           <div key={a.user} className={a.used ? 'acc-row used' : 'acc-row'}>
             <span className="acc-user">{a.user}</span>
-            <span className="acc-pass">{a.pass}</span>
-            <span className="acc-state">{a.used ? (a.name || 'ยังไม่ตั้งชื่อ') : 'ว่าง'}</span>
+            <span className="acc-pass">{a.game === 'train' ? 'เกม 1' : a.game === 'pair' ? 'เกม 2' : ''}</span>
+            <span className="acc-state">{a.used ? (a.name || 'ยังไม่ตั้งชื่อ') : 'ยังไม่เข้า'}</span>
           </div>
         ))}
       </div>

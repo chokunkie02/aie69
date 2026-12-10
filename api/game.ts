@@ -27,24 +27,17 @@ export const DRAWER_ITEMS = [
   'ดินสอสีแดง', 'พี่วิน', 'ยางลบ', 'รีโมทแอร์', 'หนังยาง', 'แมวน้ำ',
 ]
 
-// บัญชีผู้เล่น (สุ่มไว้แล้ว) น้องล็อกอินครั้งแรกแล้วตั้งชื่อเล่นเอง แก้หรือเพิ่มบัญชีได้ตรงนี้
-// แอดมินล็อกอินด้วย user = admin และรหัส = ADMIN_PIN (ค่าเริ่มต้น chokun02)
-export const ACCOUNTS: { user: string; pass: string }[] = [
-  { user: 'aie01', pass: 'nqsvqn' },
-  { user: 'aie02', pass: 'zghcce' },
-  { user: 'aie03', pass: 'amzcms' },
-  { user: 'aie04', pass: 'k62dcz' },
-  { user: 'aie05', pass: 'axh72f' },
-  { user: 'aie06', pass: '7pjmt8' },
-  { user: 'aie07', pass: 'zprafq' },
-  { user: 'aie08', pass: 'yhbzc2' },
-  { user: 'aie09', pass: '4d8ged' },
-  { user: 'aie10', pass: 'sf5kyj' },
-  { user: 'aie11', pass: 'dxhrd8' },
-  { user: 'aie12', pass: '2n3anz' },
-  { user: 'aie13', pass: '6yv7e5' },
-  { user: 'aie14', pass: '5e3k5m' },
-  { user: 'aie15', pass: 'fsa926' },
+// รหัสนักศึกษาที่เข้าเล่นได้ (จากใบรายชื่อ 241-153 ตอน 01 + เพิ่มเอง) น้องล็อกอินด้วยรหัสนักศึกษาอย่างเดียว แล้วตั้งชื่อเล่นเอง
+// แอดมินล็อกอินด้วย admin และรหัส = ADMIN_PIN (ค่าเริ่มต้น chokun02)
+export const STUDENT_IDS: string[] = [
+  '6910110036', '6910110072', '6910110110', '6910110138', '6910110151', '6910110154',
+  '6910110186', '6910110193', '6910110214', '6910110283', '6910110285', '6910110287',
+  '6910110299', '6910110302', '6910110324', '6910110346', '6910110369', '6910110372',
+  '6910110384', '6910110404', '6910110420', '6910110437', '6910110476', '6910110483',
+  '6910110498', '6910110516', '6910110543', '6910110567', '6910110587', '6910110679',
+  '6910110701', '6910110709', '6910110721', '6910110777', '6910110795', '6910110782',
+  '6810110111', '6810110230', '6810110179', '6810110113', '6810110102', '6710110295',
+  '6710110580',
 ]
 const ADMIN_USER = 'admin'
 const adminPin = () => process.env.ADMIN_PIN || 'chokun02'
@@ -646,17 +639,18 @@ export default async function handler(req: Req, res: Res) {
       return res.status(200).json({ ...common, players: boardView(players, state.phase), playerCount: players.length })
     }
 
-    /* ── ล็อกอินด้วยบัญชีที่พี่แจก ── */
+    /* ── ล็อกอินด้วยรหัสนักศึกษา (หรือ admin + รหัส) ── */
     if (action === 'login') {
       const user = String(body.user ?? '').trim().toLowerCase()
       const pass = String(body.pass ?? '')
-      if (!user || !pass) return bad(res, 'กรุณาใส่ชื่อผู้ใช้และรหัสผ่าน')
+      if (!user) return bad(res, 'กรุณาใส่รหัสนักศึกษา')
       if (user === ADMIN_USER) {
-        if (pass !== adminPin()) return bad(res, 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง', 401)
+        if (pass !== adminPin()) return bad(res, 'รหัสแอดมินไม่ถูกต้อง', 401)
         return res.status(200).json({ admin: true, pin: pass })
       }
-      const acc = ACCOUNTS.find((a) => a.user.toLowerCase() === user)
-      if (!acc || acc.pass !== pass) return bad(res, 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง', 401)
+      const sid = user.replace(/\D/g, '')
+      if (!STUDENT_IDS.includes(sid)) return bad(res, 'ไม่พบรหัสนักศึกษานี้ในรายชื่อ ถามพี่ได้เลย', 401)
+      const acc = { user: sid }
       const game = body.game === 'pair' ? 'pair' : 'train'
       const pairPlayers = await store.kvList<PairPlayer>('pp:')
       const inPair = pairPlayers.find((p) => p.account === acc.user)
@@ -799,12 +793,14 @@ export default async function handler(req: Req, res: Res) {
       switch (cmd) {
         case 'check':
           break
-        case 'accounts': { // รายชื่อบัญชีให้พี่แจกน้อง
+        case 'accounts': { // รายชื่อรหัสนักศึกษา ใครเข้าเกมไหนแล้ว
           const players = await store.getPlayers()
+          const pairPlayers = await store.kvList<PairPlayer>('pp:')
           return res.status(200).json({
-            accounts: ACCOUNTS.map((a) => {
-              const p = players.find((q) => q.account === a.user)
-              return { user: a.user, pass: a.pass, used: !!p, name: p?.name || null }
+            accounts: STUDENT_IDS.map((sid) => {
+              const p = players.find((q) => q.account === sid) ?? pairPlayers.find((q) => q.account === sid)
+              const game = players.some((q) => q.account === sid) ? 'train' : p ? 'pair' : null
+              return { user: sid, used: !!p, name: p?.name || null, game }
             }),
           })
         }

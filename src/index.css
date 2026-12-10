@@ -358,3 +358,6 @@ p { margin: 0; }
 .pair-person span { font-size: 0.8rem; color: var(--text-dim); }
 .pair-person .ok { color: var(--good); }
 .pair-person .no { color: var(--bad); }
+.sid-input { font-size: 1.5rem; font-weight: 700; letter-spacing: 0.12em; text-align: center; }
+.link-btn { align-self: center; background: none; border: none; color: var(--text-dim); font-family: inherit; font-size: 0.85rem; text-decoration: underline; cursor: pointer; padding: 4px; }
+.sid-input::placeholder { font-size: 1rem; font-weight: 500; letter-spacing: 0; color: #94a3b8; }

@@ -29,7 +29,7 @@ export const PAIR_SCENES: Scene[] = [
   },
   {
     title: 'ใส่รหัสเกม แล้วล็อกอิน',
-    caption: 'สแกน QR บนจอนี้ ใส่รหัสเกม 6710110055 ล็อกอินด้วยบัญชีที่พี่แจก แล้วตั้งชื่อเล่น',
+    caption: 'สแกน QR บนจอนี้ ใส่รหัสเกม 6710110055 ใส่รหัสนักศึกษาของตัวเอง แล้วตั้งชื่อเล่น',
     ms: 7500,
     render: (t) => (
       <Phone>
@@ -44,8 +44,7 @@ export const PAIR_SCENES: Scene[] = [
           <div className="htp-col">
             <div className="htp-logo"><User size={26} /></div>
             <div className="htp-phone-title">{PAIR_TITLE}</div>
-            <FakeInput label="ชื่อผู้ใช้" value={typed('aie03', t, 3300)} focus={t > 3200 && t < 4100} />
-            <FakeInput label="รหัสผ่าน" value={'•'.repeat(typed('amzcms', t, 4300).length)} focus={t > 4200 && t < 5300} />
+            <FakeInput label="รหัสนักศึกษา" value={typed('6910110072', t, 3300)} focus={t > 3200 && t < 5300} />
             <FakeBtn pressed={t > 5800 && t < 6200}>เข้าสู่ระบบ</FakeBtn>
           </div>
         )}

@@ -76,7 +76,7 @@ export const TRAIN_SCENES: Scene[] = [
   },
   {
     title: 'ล็อกอิน แล้วตั้งชื่อเล่น',
-    caption: 'สแกน QR บนจอนี้ ใส่รหัสเกม 6710110589 แล้วล็อกอินด้วยบัญชีที่พี่แจก ตั้งชื่อเล่นที่จะขึ้นบนจอใหญ่',
+    caption: 'สแกน QR บนจอนี้ ใส่รหัสเกม 6710110589 แล้วใส่รหัสนักศึกษาของตัวเอง ตั้งชื่อเล่นที่จะขึ้นบนจอใหญ่',
     ms: 8000,
     render: (t) => {
       const nick = t > 4300
@@ -86,8 +86,7 @@ export const TRAIN_SCENES: Scene[] = [
             <div className="htp-col">
               <div className="htp-logo"><Bot size={26} /></div>
               <div className="htp-phone-title">{GAME_TITLE}</div>
-              <FakeInput label="ชื่อผู้ใช้" value={typed('aie07', t, 500)} focus={t > 400 && t < 1400} />
-              <FakeInput label="รหัสผ่าน" value={'•'.repeat(typed('zprafq', t, 1700).length)} focus={t > 1600 && t < 2800} />
+              <FakeInput label="รหัสนักศึกษา" value={typed('6910110036', t, 500)} focus={t > 400 && t < 2400} />
               <FakeBtn pressed={t > 3400 && t < 3800}>เข้าสู่ระบบ</FakeBtn>
             </div>
           ) : (
