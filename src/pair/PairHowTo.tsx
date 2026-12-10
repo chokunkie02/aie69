@@ -1,4 +1,5 @@
 import { ArrowRight, Cat, Check, EyeOff, KeyRound, MessageCircle, Shuffle, Search, Image as ImageIcon, User, Dog, Rabbit } from 'lucide-react'
+import { GAME1_ENABLED } from '../games'
 import { FakeBtn, FakeInput, Phone, fadeUp, prog, typed, type Scene } from '../dashboard/HowToVideo'
 import { PAIR_TITLE } from './pairConfig'
 
@@ -28,12 +29,12 @@ export const PAIR_SCENES: Scene[] = [
     ),
   },
   {
-    title: 'ใส่รหัสเกม แล้วล็อกอิน',
-    caption: 'สแกน QR บนจอนี้ ใส่รหัสเกม 6710110055 ใส่รหัสนักศึกษาของตัวเอง แล้วตั้งชื่อเล่น',
+    title: GAME1_ENABLED ? 'ใส่รหัสเกม แล้วล็อกอิน' : 'สแกน QR แล้วล็อกอิน',
+    caption: GAME1_ENABLED ? 'สแกน QR บนจอนี้ ใส่รหัสเกม 6710110055 ใส่รหัสนักศึกษาของตัวเอง แล้วตั้งชื่อเล่น' : 'สแกน QR บนจอนี้ ใส่รหัสนักศึกษาของตัวเอง แล้วตั้งชื่อเล่น',
     ms: 7500,
     render: (t) => (
       <Phone>
-        {t < 3000 ? (
+        {GAME1_ENABLED && t < 3000 ? (
           <div className="htp-col">
             <div className="htp-logo"><KeyRound size={26} /></div>
             <div className="htp-phone-title">ใส่รหัสเกม</div>

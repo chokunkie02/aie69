@@ -7,6 +7,7 @@ import { PAIR_SCENES } from '../pair/PairHowTo'
 
 type DashGame = 'train' | 'pair'
 const DASH_KEY = 'tym:dashGame'
+import { GAME1_ENABLED } from '../games'
 import {
   Clapperboard, Settings2, Play, Pause, Plus, Square, Trophy, Eye, RotateCcw, X, BookOpen, Gamepad2, Users, ClipboardList,
   LockOpen, Flame, Zap, Target, Moon, Coins, ArrowUp, ArrowDown, Image as ImageIcon, Lightbulb, Printer, Lock,
@@ -37,7 +38,7 @@ export default function Dashboard() {
   const now = useNow(b?.serverNow)
   const left = timerLeft(b?.timer, now)
   const [howTo, setHowTo] = useState(false)
-  const [dg, setDgState] = useState<DashGame>(() => (localStorage.getItem(DASH_KEY) === 'pair' ? 'pair' : 'train'))
+  const [dg, setDgState] = useState<DashGame>(() => (!GAME1_ENABLED || localStorage.getItem(DASH_KEY) === 'pair' ? 'pair' : 'train'))
   const setDg = (g: DashGame) => { localStorage.setItem(DASH_KEY, g); setDgState(g) }
   const isPair = dg === 'pair'
 
@@ -45,10 +46,10 @@ export default function Dashboard() {
     <div className="app wide">
       <header className="row between wrap" style={{ marginBottom: 22, gap: 16 }}>
         <div>
-          <div className="row" style={{ gap: 6, marginBottom: 10 }}>
+          {GAME1_ENABLED && <div className="row" style={{ gap: 6, marginBottom: 10 }}>
             <button className={`btn sm ${!isPair ? 'selected' : 'ghost'}`} onClick={() => setDg('train')}>เกม 1: TRAIN YOUR MODEL</button>
             <button className={`btn sm ${isPair ? 'selected' : 'ghost'}`} onClick={() => setDg('pair')}>เกม 2: หาคู่</button>
-          </div>
+          </div>}
           <h1 className="dash-title">{isPair ? PAIR_TITLE : GAME_TITLE}</h1>
           <p className="subtitle" style={{ fontSize: '1.1rem' }}>{isPair ? PAIR_SUBTITLE : GAME_SUBTITLE}</p>
         </div>

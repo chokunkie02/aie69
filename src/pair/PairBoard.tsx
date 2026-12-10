@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
+import { GAME1_ENABLED } from '../games'
 import { Check, X, Users, Shuffle, Eye, RotateCcw, IdCard, Image as ImageIcon, ListChecks, KeyRound } from 'lucide-react'
 import { apiGet, apiPost, usePoll } from '../lib/api'
 import { PAIR_ICONS, ROLE_NAME } from './pairConfig'
@@ -60,16 +61,16 @@ export function PairBoard() {
       <div className="card center stack">
         <h2 style={{ color: 'var(--primary)' }}>สแกนเข้าเกม</h2>
         {qr && <img src={qr} alt="QR เข้าเกม" style={{ width: '62%', maxWidth: 320, alignSelf: 'center' }} />}
-        <div>
+        {GAME1_ENABLED && <div>
           <div className="muted"><KeyRound size={16} style={{ verticalAlign: -3 }} /> รหัสเกม</div>
           <div style={{ fontSize: '2.4rem', fontWeight: 800, letterSpacing: 4, color: 'var(--primary)' }}>{PAIR_GAME_CODE}</div>
-        </div>
+        </div>}
       </div>
       <div className="stack">
         <div className="card stack" style={{ gap: 10 }}>
           <b className="card-title" style={{ marginBottom: 0 }}><ListChecks size={20} /> วิธีเล่น</b>
           {[
-            'สแกน QR ใส่รหัสเกม แล้วใส่รหัสนักศึกษา ตั้งชื่อเล่น',
+            GAME1_ENABLED ? 'สแกน QR ใส่รหัสเกม แล้วใส่รหัสนักศึกษา ตั้งชื่อเล่น' : 'สแกน QR แล้วใส่รหัสนักศึกษา ตั้งชื่อเล่น',
             'พี่สุ่มคู่ลับๆ คนหนึ่งได้รูป (Encoder) อีกคนได้ feature ของรูปนั้น (Decoder)',
             'เดินคุยกันหาคู่ Encoder ห้ามพูดชื่อตรงๆ และห้ามโชว์จอ',
             'เจอแล้วเลือกชื่อคู่ เลือกได้ครั้งเดียว แล้วรอเฉลยบนจอนี้',
