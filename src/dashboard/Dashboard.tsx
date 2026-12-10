@@ -64,6 +64,15 @@ export default function Dashboard() {
           </div>
         )}
       </header>
+      {b && b.db === false && !/^(localhost|127.0.0.1)$/.test(window.location.hostname) && (
+        <div className="db-warn">
+          <AlertTriangle size={22} />
+          <div>
+            <b>ยังไม่ได้ต่อฐานข้อมูล (Supabase)</b>
+            <div>ตอนนี้ข้อมูลน้องเก็บแค่ในหน่วยความจำของเซิร์ฟเวอร์ น้องจะโดนเด้งออกและข้อมูลหายได้ ต้องใส่ POSTGRES_URL ใน Vercel แล้ว Redeploy ก่อนเริ่มเกม</div>
+          </div>
+        </div>
+      )}
 
       {isPair ? <PairBoard /> : !b ? (
         <p className="muted center">{poll.error ?? 'กำลังโหลด...'}</p>

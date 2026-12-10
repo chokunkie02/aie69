@@ -44,7 +44,7 @@ export interface BoardRow {
   overfit: number
   diverged: boolean
 }
-export interface BoardResp { phase: Phase; timer: Timer; serverNow: number; players: BoardRow[]; playerCount: number }
+export interface BoardResp { phase: Phase; timer: Timer; serverNow: number; players: BoardRow[]; playerCount: number; db?: boolean }
 
 export async function apiGet<T>(action: string, params: Record<string, string> = {}): Promise<T> {
   const q = new URLSearchParams({ action, ...params })

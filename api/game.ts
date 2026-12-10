@@ -626,7 +626,7 @@ export default async function handler(req: Req, res: Res) {
   try {
     if (await handlePair(action, body, req.query as Record<string, unknown>, res, store, now)) return
     const state = await loadState(store, now)
-    const common = { phase: state.phase, timer: { ...state.timer, remainingMs: timerRemaining(state.timer, now) }, serverNow: now }
+    const common = { phase: state.phase, timer: { ...state.timer, remainingMs: timerRemaining(state.timer, now) }, serverNow: now, db: !!dbUrl() }
 
     /* ── อ่าน ── */
     if (action === 'state') {

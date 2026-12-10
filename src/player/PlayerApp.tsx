@@ -35,8 +35,14 @@ export default function PlayerApp() {
   const now = useNow(state?.serverNow)
 
   // ถ้ารีเซ็ตเกมแล้ว pid เดิมจะไม่มีในระบบ → กลับไปหน้าเข้าเกม
+  // ต้องหาไม่เจอติดกัน 3 ครั้งก่อน ถึงจะให้ล็อกอินใหม่ (กันเน็ตหรือเซิร์ฟเวอร์สะดุดครั้งเดียวแล้วเด้งออก)
+  const misses = useRef(0)
+  const lastMe = useRef<{ pid: string; me: Me } | null>(null)
   useEffect(() => {
-    if (pid && state && state.forPid === pid && !state.me) { localStorage.removeItem(PID_KEY); setPid(null) }
+    if (!pid || !state || state.forPid !== pid) return
+    if (state.me) { misses.current = 0; return }
+    misses.current += 1
+    if (misses.current >= 3) { misses.current = 0; localStorage.removeItem(PID_KEY); setPid(null) }
   }, [pid, state])
 
   if (!state || (pid && state.forPid !== pid)) {
@@ -47,11 +53,15 @@ export default function PlayerApp() {
     )
   }
 
-  if (!pid || !state.me) {
+  // ระหว่างรอ (ตอบไม่เจอผู้เล่นชั่วคราว) ใช้ข้อมูลล่าสุดไปก่อน หน้าจอจะได้ไม่เด้ง
+  if (pid && state.me) lastMe.current = { pid, me: state.me }
+  const curMe = state.me ?? (pid && lastMe.current?.pid === pid ? lastMe.current.me : null)
+
+  if (!pid || !curMe) {
     return <Join phase={state.phase} onJoined={(id) => { localStorage.setItem(PID_KEY, id); setPid(id); poll.refresh() }} />
   }
 
-  const me = state.me
+  const me = curMe
   const left = timerLeft(state.timer, now)
 
   if (!me.name) {
