@@ -100,7 +100,11 @@ export function usePoll<T>(fn: () => Promise<T>, ms: number, deps: unknown[] = [
     return () => { alive = false; clearTimeout(timer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ms, tick, ...deps])
-  return { data, error, refresh: () => setTick((t) => t + 1), setData }
+  // ตั้งค่าเองหรือสั่งโหลดใหม่ = เริ่มรอบดึงใหม่ และทิ้งคำตอบเก่าที่ยังค้างอยู่
+  // (ไม่งั้นคำตอบเก่าที่มาช้าจะทับข้อมูลใหม่ เช่น เด้งกลับไปหน้าตั้งชื่อ)
+  const restart = () => setTick((t) => t + 1)
+  const set = (d: T) => { setData(d); restart() }
+  return { data, error, refresh: restart, setData: set }
 }
 
 // นาฬิกาที่เทียบกับเวลาเซิร์ฟเวอร์

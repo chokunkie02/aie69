@@ -45,7 +45,7 @@ export default function PairApp() {
     return <Join game="pair" phase="lobby" title={PAIR_TITLE} subtitle={PAIR_SUBTITLE} onJoined={(id) => { localStorage.setItem(PID_KEY, id); setPid(id); poll.refresh() }} />
   }
   const me = state.me
-  if (!me.name) return <SetNickname pid={pid} action="psetName" onDone={() => poll.refresh()} onLogout={logout} />
+  if (!me.name) return <SetNickname pid={pid} action="psetName" onDone={(_, name) => poll.setData({ ...state, me: { ...me, name } })} onLogout={logout} />
 
   return (
     <div className="app">

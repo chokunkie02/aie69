@@ -134,7 +134,7 @@ export function Join({ phase, onJoined, game = 'train', title = GAME_TITLE, subt
 }
 
 /* ล็อกอินครั้งแรก: ให้น้องตั้งชื่อเล่นที่จะโชว์บนจอ */
-export function SetNickname({ pid, onDone, onLogout, action = 'setName' }: { pid: string; onDone: (me?: Me) => void; onLogout: () => void; action?: string }) {
+export function SetNickname({ pid, onDone, onLogout, action = 'setName' }: { pid: string; onDone: (me: Me | undefined, name: string) => void; onLogout: () => void; action?: string }) {
   const [name, setName] = useState('')
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -143,7 +143,7 @@ export function SetNickname({ pid, onDone, onLogout, action = 'setName' }: { pid
     setBusy(true); setErr(null)
     try {
       const r = await apiPost<{ me?: Me }>(action, { pid, name: name.trim() })
-      onDone(r.me)
+      onDone(r.me, name.trim())
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'ตั้งชื่อไม่สำเร็จ')
     } finally {
