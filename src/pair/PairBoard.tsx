@@ -4,7 +4,7 @@ import { GAME1_ENABLED } from '../games'
 import { Check, X, Users, Shuffle, Eye, RotateCcw, IdCard, Image as ImageIcon, ListChecks, KeyRound, Trophy } from 'lucide-react'
 import { apiGet, apiPost, usePoll, useNow } from '../lib/api'
 import { useConfirm } from '../lib/confirm'
-import { ElapsedPill, RevealCountdown, type PairTiming } from './PairTimer'
+import { ElapsedPill, RevealCountdown, fmtElapsed, type PairTiming } from './PairTimer'
 import { PAIR_ICONS, ROLE_NAME } from './pairConfig'
 
 export const PAIR_GAME_CODE = '6710110055'
@@ -67,6 +67,32 @@ export function PairBoard() {
   const outCount = b.players.length - playing.length
   const paired = playing.filter((p) => p.paired).length
   const picked = playing.filter((p) => p.picked).length
+
+  // เริ่มรอบแล้ว (สุ่มคู่แล้ว ยังไม่เฉลย): ซ่อน QR โชว์เวลาตัวใหญ่เต็มจอ
+  if (b.startedAt) {
+    const end = b.revealAt ? Math.min(now, b.revealAt) : now
+    const pct = paired ? Math.round((picked / paired) * 100) : 0
+    return (
+      <div className="big-timer fade-in">
+        <RevealCountdown t={b} now={now} />
+        <div className="big-timer-round">รอบที่ {b.round}</div>
+        <div className="big-timer-label">เริ่มไปแล้ว</div>
+        <div className="big-timer-num">{fmtElapsed(end - b.startedAt)}</div>
+        <div className="big-timer-progress">
+          <div className="big-timer-bar"><div style={{ width: `${pct}%` }} /></div>
+          <div className="big-timer-stat"><Check size={22} /> เลือกคู่แล้ว <b>{picked}</b> / {paired} คน</div>
+        </div>
+        <div className="row wrap" style={{ gap: 8, justifyContent: 'center', maxWidth: 1100 }}>
+          {playing.filter((p) => p.paired).map((p) => (
+            <span key={p.id} className="chip" style={{ background: p.picked ? 'var(--good-soft)' : '#fff' }}>
+              {p.picked && <Check size={14} style={{ verticalAlign: -2 }} />} {p.name}
+            </span>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <>
     {top}

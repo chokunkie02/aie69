@@ -394,3 +394,14 @@ p { margin: 0; }
 @keyframes cf-in { 0% { transform: translateY(40px) scale(0.7); opacity: 0; } 100% { transform: none; opacity: 1; } }
 @keyframes cf-out { to { transform: translateY(20px) scale(0.9); opacity: 0; } }
 @keyframes cf-wiggle { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg) scale(1.1); } 40% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(4deg); } }
+
+/* จอใหญ่ระหว่างรอบ: เวลาตัวใหญ่เต็มจอ (ซ่อน QR) */
+.big-timer { min-height: calc(100vh - 190px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
+.big-timer-round { padding: 6px 22px; border: 3px solid var(--ink); border-radius: 99px; background: #fff; box-shadow: var(--shadow); font-size: clamp(1.2rem, 2.4vw, 2rem); font-weight: 800; }
+.big-timer-label { font-size: clamp(1.4rem, 3vw, 2.6rem); font-weight: 700; color: var(--ink); margin-top: 6px; }
+.big-timer-num { font-size: clamp(8rem, 26vw, 22rem); line-height: 0.95; font-weight: 900; color: var(--primary); font-variant-numeric: tabular-nums; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; text-shadow: 10px 10px 0 var(--ink); }
+.big-timer-progress { width: min(720px, 90%); margin: 18px 0 10px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.big-timer-bar { width: 100%; height: 22px; border: 3px solid var(--ink); border-radius: 99px; background: #fff; overflow: hidden; box-shadow: var(--shadow); }
+.big-timer-bar > div { height: 100%; background: var(--good); transition: width 0.6s ease; }
+.big-timer-stat { display: flex; align-items: center; gap: 8px; font-size: clamp(1.1rem, 2vw, 1.7rem); font-weight: 600; }
+.big-timer-stat b { color: var(--primary); font-size: 1.3em; }
