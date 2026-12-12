@@ -1,4 +1,4 @@
-import { ArrowRight, Cat, Check, X, EyeOff, KeyRound, MessageCircle, Shuffle, Search, Image as ImageIcon, User, Dog, Rabbit, Timer, Trophy, Flag } from 'lucide-react'
+import { ArrowRight, Cat, Check, X, EyeOff, KeyRound, MessageCircle, Shuffle, Search, Image as ImageIcon, User, Dog, Rabbit, Trophy, Flag } from 'lucide-react'
 import { GAME1_ENABLED } from '../games'
 import { FakeBtn, FakeInput, Phone, fadeUp, prog, typed, type Scene } from '../dashboard/HowToVideo'
 import { PAIR_TITLE, ROLE_NAME } from './pairConfig'
@@ -152,35 +152,8 @@ export const PAIR_SCENES: Scene[] = [
     },
   },
   {
-    title: 'จับเวลา แล้วนับถอยหลังเฉลย',
-    caption: 'จอใหญ่จับเวลาว่ารอบนี้เริ่มไปแล้วกี่นาที พอพี่กดเฉลย จะนับถอยหลัง 5 วินาทีทั้งบนจอใหญ่และมือถือ ตอนนับแล้วเลือกคู่ไม่ได้แล้ว',
-    ms: 8000,
-    render: (t) => {
-      if (t < 3800) {
-        const sec = 134 + Math.floor(t / 1000)
-        return (
-          <div className="htp-col center" style={fadeUp(t, 100)}>
-            <div className="htp-pill" style={{ alignSelf: 'center' }}><Timer size={16} style={{ verticalAlign: -3 }} /> รอบที่ 1</div>
-            <div className="htp-label" style={{ fontSize: '1.3rem' }}>เริ่มไปแล้ว</div>
-            <div className="cd-num" style={{ fontSize: '7rem', animation: 'none', WebkitTextStroke: '4px var(--ink)', textShadow: '6px 6px 0 var(--ink)' }}>
-              {Math.floor(sec / 60)}:{String(sec % 60).padStart(2, '0')}
-            </div>
-          </div>
-        )
-      }
-      const n = Math.max(1, 5 - Math.floor((t - 3800) / 850))
-      return (
-        <div className="htp-col center">
-          <div className="cd-label">เฉลยใน</div>
-          <div key={n} className="cd-num" style={{ fontSize: '9rem' }}>{n}</div>
-          <div className="cd-sub">ลุ้นกัน! ใครจับคู่ถูกบ้าง</div>
-        </div>
-      )
-    },
-  },
-  {
     title: 'เฉลย แล้วเล่นรอบต่อไป',
-    caption: 'จอใหญ่โชว์ว่าใครคู่กับใคร มือถือขึ้นว่าถูกไหม คนที่เลือกถูกได้เล่นรอบต่อไป คนที่ผิดตกรอบ พี่สุ่มคู่ใหม่ให้คนที่เหลือ',
+    caption: 'พี่กดเฉลย จอใหญ่โชว์ว่าใครคู่กับใคร มือถือขึ้นว่าถูกไหม คนที่เลือกถูกได้เล่นรอบต่อไป คนที่ผิดตกรอบ พี่สุ่มคู่ใหม่ให้คนที่เหลือ',
     ms: 8500,
     render: (t) => (
       <div className="stack" style={{ gap: 12, width: '100%', maxWidth: 560 }}>
