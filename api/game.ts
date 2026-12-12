@@ -27,18 +27,33 @@ export const DRAWER_ITEMS = [
   'ดินสอสีแดง', 'พี่วิน', 'ยางลบ', 'รีโมทแอร์', 'หนังยาง', 'แมวน้ำ',
 ]
 
-// รหัสนักศึกษาที่เข้าเล่นได้ (จากใบรายชื่อ 241-153 ตอน 01 + เพิ่มเอง) น้องล็อกอินด้วยรหัสนักศึกษาอย่างเดียว แล้วตั้งชื่อเล่นเอง
+// รหัสนักศึกษาที่เข้าเล่นได้ (รายชื่อโครงการรับน้อง AI FIRST MEET) น้องล็อกอินด้วยรหัสนักศึกษาอย่างเดียว แล้วตั้งชื่อเล่นเอง
 // แอดมินล็อกอินด้วย admin และรหัส = ADMIN_PIN (ค่าเริ่มต้น chokun02)
-export const STUDENT_IDS: string[] = [
+const YEAR1_IDS = [ // ชั้นปีที่ 1 (36 คน)
   '6910110036', '6910110072', '6910110110', '6910110138', '6910110151', '6910110154',
   '6910110186', '6910110193', '6910110214', '6910110283', '6910110285', '6910110287',
   '6910110299', '6910110302', '6910110324', '6910110346', '6910110369', '6910110372',
   '6910110384', '6910110404', '6910110420', '6910110437', '6910110476', '6910110483',
   '6910110498', '6910110516', '6910110543', '6910110567', '6910110587', '6910110679',
-  '6910110701', '6910110709', '6910110721', '6910110777', '6910110795', '6910110782',
-  '6810110111', '6810110230', '6810110179', '6810110113', '6810110102', '6710110295',
-  '6710110580',
+  '6910110701', '6910110709', '6910110721', '6910110777', '6910110782', '6910110795',
 ]
+const YEAR2_IDS = [ // ชั้นปีที่ 2 (34 คน)
+  '6810110005', '6810110013', '6810110038', '6810110055', '6810110066', '6810110096',
+  '6810110097', '6810110102', '6810110109', '6810110111', '6810110141', '6810110163',
+  '6810110179', '6810110203', '6810110223', '6810110230', '6810110242', '6810110296',
+  '6810110321', '6810110324', '6810110354', '6810110396', '6810110421', '6810110433',
+  '6810110448', '6810110557', '6810110566', '6810110594', '6810110603', '6810110638',
+  '6810110664', '6810110709', '6810110717', '6810110755',
+]
+const YEAR3_IDS = [ // ชั้นปีที่ 3 (32 คน)
+  '6710110028', '6710110030', '6710110033', '6710110049', '6710110055', '6710110075',
+  '6710110084', '6710110138', '6710110153', '6710110196', '6710110206', '6710110289',
+  '6710110294', '6710110295', '6710110306', '6710110312', '6710110373', '6710110383',
+  '6710110417', '6710110435', '6710110478', '6710110494', '6710110520', '6710110528',
+  '6710110529', '6710110575', '6710110580', '6710110589', '6710110650', '6710110659',
+  '6710110666', '6710110686',
+]
+export const STUDENT_IDS: string[] = [...new Set([...YEAR1_IDS, ...YEAR2_IDS, ...YEAR3_IDS])]
 const ADMIN_USER = 'admin'
 const adminPin = () => process.env.ADMIN_PIN || 'chokun02'
 // หมดเวลาแล้วโชว์กราฟเทรนกี่วินาที ก่อนขึ้น Leaderboard เอง
@@ -414,7 +429,14 @@ export const PAIR_CATS: { key: string; name: string; features: string[] }[] = [
 const PAIR_ADMIN = 'admin' // พี่แอดมินเป็นคู่ให้ เมื่อคนเป็นเลขคี่
 const PAIR_ADMIN_NAME = 'พี่แอดมิน'
 
-interface PairState { revealed: boolean; adminCard?: { role: 'enc' | 'dec'; cat: string; partner: string } }
+interface PairState {
+  revealed: boolean
+  adminCard?: { role: 'enc' | 'dec'; cat: string; partner: string }
+  round?: number // รอบที่เท่าไหร่ (เริ่ม 1)
+  startedAt?: number // เวลาที่สุ่มคู่รอบนี้ (ไว้นับว่าเริ่มไปแล้วกี่นาที)
+  revealAt?: number // พี่กดเฉลยแล้ว: เฉลยจริงตอนเวลานี้ (นับถอยหลัง)
+}
+const REVEAL_COUNTDOWN_MS = 5_000
 interface PairPlayer {
   id: string
   account: string
@@ -426,6 +448,7 @@ interface PairPlayer {
   cat?: string
   pick?: string
   pickedAt?: number
+  out?: boolean // ทายผิดในรอบก่อน = ตกรอบ ไม่ได้เล่นรอบต่อไป
 }
 
 const shuffleArr = <T,>(a: T[]) => {
@@ -440,6 +463,7 @@ function pairMeView(p: PairPlayer, players: PairPlayer[], st: PairState) {
   return {
     id: p.id,
     name: p.name,
+    out: !!p.out,
     paired: !!p.partner,
     role: p.role ?? null,
     // Encoder เห็นแค่รูป Decoder เห็นแค่ feature
@@ -464,26 +488,33 @@ function pairMeView(p: PairPlayer, players: PairPlayer[], st: PairState) {
 
 async function handlePair(action: string, body: Record<string, unknown>, query: Record<string, unknown>, res: Res, store: Store, now: number): Promise<boolean> {
   const st = (await store.kvGet<PairState>('pair:state')) ?? { revealed: false }
+  // นับถอยหลังครบแล้ว = เฉลยจริง
+  if (st.revealAt && !st.revealed && now >= st.revealAt) {
+    st.revealed = true
+    await store.kvPut('pair:state', st)
+  }
+  const timing = { round: st.round ?? 1, startedAt: st.startedAt ?? null, revealAt: st.revealAt ?? null, serverNow: now }
   const players = (await store.kvList<PairPlayer>('pp:')).sort((a, b) => a.joinedAt - b.joinedAt)
   const save = (p: PairPlayer) => store.kvPut('pp:' + p.id, p)
   const named = players.filter((p) => p.name)
 
   if (action === 'pstate') {
     const me = players.find((p) => p.id === String(query.pid ?? ''))
-    const options = named.filter((p) => p.id !== me?.id).map((p) => ({ id: p.id, name: p.name }))
-    options.push({ id: PAIR_ADMIN, name: PAIR_ADMIN_NAME })
-    res.status(200).json({ revealed: st.revealed, me: me ? pairMeView(me, players, st) : null, options, serverNow: now })
+    // เลือกได้เฉพาะคนที่มีคู่ในรอบนี้ (มีรหัสนักศึกษาต่อท้าย กันชื่อซ้ำหรือชื่อแปลก)
+    const options = named.filter((p) => p.id !== me?.id && p.partner).map((p) => ({ id: p.id, name: p.name, sid: p.account }))
+    if (st.adminCard) options.push({ id: PAIR_ADMIN, name: PAIR_ADMIN_NAME, sid: '' })
+    res.status(200).json({ ...timing, revealed: st.revealed, me: me ? pairMeView(me, players, st) : null, options })
     return true
   }
 
   if (action === 'pboard') {
     const pairs = st.revealed ? buildPairs(players, st) : []
     res.status(200).json({
+      ...timing,
       revealed: st.revealed,
-      players: named.map((p) => ({ id: p.id, name: p.name, paired: !!p.partner, picked: !!p.pick })),
+      players: named.map((p) => ({ id: p.id, name: p.name, sid: p.account, paired: !!p.partner, picked: !!p.pick, out: !!p.out })),
       waiting: players.filter((p) => !p.name).length,
       pairs,
-      serverNow: now,
     })
     return true
   }
@@ -503,11 +534,12 @@ async function handlePair(action: string, body: Record<string, unknown>, query: 
   if (action === 'ppick') {
     const p = players.find((q) => q.id === String(body.pid ?? ''))
     if (!p) { bad(res, 'ไม่พบผู้เล่น', 404); return true }
-    if (st.revealed) { bad(res, 'เฉลยไปแล้ว เลือกไม่ได้', 409); return true }
+    if (st.revealed || st.revealAt) { bad(res, 'พี่กดเฉลยแล้ว เลือกไม่ได้', 409); return true }
+    if (p.out) { bad(res, 'ตกรอบแล้ว รอดูเพื่อนนะ', 409); return true }
     if (!p.partner) { bad(res, 'ยังไม่ได้สุ่มคู่ รอพี่ก่อนนะ', 409); return true }
     if (p.pick) { bad(res, 'เลือกไปแล้ว เลือกได้ครั้งเดียว', 409); return true }
     const target = String(body.target ?? '')
-    if (target === p.id || (target !== PAIR_ADMIN && !named.some((q) => q.id === target))) { bad(res, 'เลือกคนนี้ไม่ได้'); return true }
+    if (target === p.id || (target === PAIR_ADMIN ? !st.adminCard : !named.some((q) => q.id === target && q.partner))) { bad(res, 'เลือกคนนี้ไม่ได้'); return true }
     p.pick = target
     p.pickedAt = now
     await save(p)
@@ -519,8 +551,8 @@ async function handlePair(action: string, body: Record<string, unknown>, query: 
     if (String(body.pin ?? '') !== adminPin()) { bad(res, 'รหัสแอดมินไม่ถูกต้อง', 401); return true }
     const cmd = String(body.cmd)
     if (cmd === 'pairShuffle') {
-      if (st.revealed) { bad(res, 'เฉลยไปแล้ว ถ้าจะเล่นใหม่ให้รีเซ็ตเกมหาคู่', 409); return true }
-      const free = shuffleArr(named.filter((p) => !p.partner))
+      if (st.revealed || st.revealAt) { bad(res, 'เฉลยรอบนี้แล้ว กด "เริ่มรอบต่อไป" ก่อน', 409); return true }
+      const free = shuffleArr(named.filter((p) => !p.partner && !p.out))
       const used = new Set(players.map((p) => p.cat).filter(Boolean) as string[])
       if (st.adminCard) used.add(st.adminCard.cat)
       const nextCat = () => {
@@ -550,6 +582,8 @@ async function handlePair(action: string, body: Record<string, unknown>, query: 
         await store.kvPut('pair:state', st)
         made++
       }
+      // เริ่มจับเวลาตอนสุ่มคู่ครั้งแรกของรอบ
+      if (made > 0 && !st.startedAt) { st.startedAt = now; await store.kvPut('pair:state', st) }
       res.status(200).json({ ok: true, made, left: free.length })
       return true
     }
@@ -560,14 +594,29 @@ async function handlePair(action: string, body: Record<string, unknown>, query: 
       return true
     }
     if (cmd === 'pairReveal') {
-      st.revealed = true
-      await store.kvPut('pair:state', st)
-      res.status(200).json({ ok: true })
+      if (!players.some((p) => p.partner)) { bad(res, 'ยังไม่ได้สุ่มคู่', 409); return true }
+      if (!st.revealAt) { st.revealAt = now + REVEAL_COUNTDOWN_MS; await store.kvPut('pair:state', st) }
+      res.status(200).json({ ok: true, revealAt: st.revealAt })
+      return true
+    }
+    if (cmd === 'pairNext') { // รอบต่อไป: คนที่ทายถูกได้เล่นต่อ คนที่ทายผิดตกรอบ
+      if (!st.revealed) { bad(res, 'ต้องเฉลยรอบนี้ก่อน', 409); return true }
+      let stay = 0, outNow = 0
+      for (const p of players) {
+        if (p.partner) {
+          if (p.pick === p.partner) stay++
+          else { p.out = true; outNow++ }
+        }
+        delete p.pairId; delete p.partner; delete p.role; delete p.cat; delete p.pick; delete p.pickedAt
+        await save(p)
+      }
+      await store.kvPut('pair:state', { revealed: false, round: (st.round ?? 1) + 1 })
+      res.status(200).json({ ok: true, stay, out: outNow })
       return true
     }
     if (cmd === 'pairReset') {
       await store.kvDelPrefix('pp:')
-      await store.kvPut('pair:state', { revealed: false })
+      await store.kvPut('pair:state', { revealed: false, round: 1 })
       res.status(200).json({ ok: true })
       return true
     }
@@ -579,16 +628,16 @@ async function handlePair(action: string, body: Record<string, unknown>, query: 
 
 function buildPairs(players: PairPlayer[], st: PairState) {
   const seen = new Set<string>()
-  const out: { cat: string; catName: string; features: string[]; members: { name: string; role: string; correct: boolean; pickName: string | null }[] }[] = []
+  const out: { cat: string; catName: string; features: string[]; members: { name: string; sid: string; role: string; correct: boolean; pickName: string | null }[] }[] = []
   for (const p of players) {
     if (!p.partner || !p.pairId || seen.has(p.pairId)) continue
     seen.add(p.pairId)
     const cat = PAIR_CATS.find((c) => c.key === p.cat)!
-    const members = [{ name: p.name, role: p.role!, correct: p.pick === p.partner, pickName: pName(players, p.pick) }]
-    if (p.partner === PAIR_ADMIN) members.push({ name: PAIR_ADMIN_NAME, role: st.adminCard?.role ?? 'enc', correct: true, pickName: p.name })
+    const members = [{ name: p.name, sid: p.account, role: p.role!, correct: p.pick === p.partner, pickName: pName(players, p.pick) }]
+    if (p.partner === PAIR_ADMIN) members.push({ name: PAIR_ADMIN_NAME, sid: '', role: st.adminCard?.role ?? 'enc', correct: true, pickName: p.name })
     else {
       const q = players.find((x) => x.id === p.partner)
-      if (q) members.push({ name: q.name, role: q.role!, correct: q.pick === q.partner, pickName: pName(players, q.pick) })
+      if (q) members.push({ name: q.name, sid: q.account, role: q.role!, correct: q.pick === q.partner, pickName: pName(players, q.pick) })
     }
     out.push({ cat: cat.key, catName: cat.name, features: cat.features, members })
   }

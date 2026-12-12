@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Loader2, Shuffle, User, Check, X, EyeOff, MessageCircle, Search, Hourglass, Image as ImageIcon, ListChecks, Heart, HeartCrack } from 'lucide-react'
-import { apiGet, apiPost, usePoll } from '../lib/api'
+import { Loader2, Shuffle, User, Check, X, EyeOff, MessageCircle, Search, Hourglass, Image as ImageIcon, ListChecks, Heart, HeartCrack, Trophy, Flag } from 'lucide-react'
+import { apiGet, apiPost, usePoll, useNow } from '../lib/api'
+import { ElapsedPill, RevealCountdown, type PairTiming } from './PairTimer'
 import { Join, SetNickname } from '../player/PlayerApp'
 import { PAIR_ICONS, PAIR_SUBTITLE, PAIR_TITLE, ROLE_NAME } from './pairConfig'
 import { HowToButton } from '../dashboard/HowToVideo'
@@ -11,6 +12,7 @@ const PID_KEY = 'tym:ppid'
 interface PairMe {
   id: string
   name: string
+  out: boolean
   paired: boolean
   role: 'enc' | 'dec' | null
   cat: string | null
@@ -19,12 +21,14 @@ interface PairMe {
   pickName: string | null
   result: { correct: boolean; partnerName: string | null; partnerRole: 'enc' | 'dec'; partnerPickedMe: boolean; cat: string; catName: string; features: string[] } | null
 }
-interface PairStateResp { revealed: boolean; me: PairMe | null; options: { id: string; name: string }[]; forPid?: string | null }
+interface PairOption { id: string; name: string; sid: string }
+interface PairStateResp extends PairTiming { me: PairMe | null; options: PairOption[]; forPid?: string | null }
 
 export default function PairApp() {
   const [pid, setPid] = useState<string | null>(() => localStorage.getItem(PID_KEY))
   const poll = usePoll(async () => ({ ...(await apiGet<PairStateResp>('pstate', pid ? { pid } : {})), forPid: pid }), 1500, [pid])
   const state = poll.data
+  const now = useNow(state?.serverNow)
 
   // ถ้าพี่รีเซ็ตเกมหาคู่ บัญชีเดิมจะหายไป ให้กลับไปล็อกอินใหม่
   // ต้องหาไม่เจอติดกัน 3 ครั้งก่อน ถึงจะให้ล็อกอินใหม่ (กันเน็ตหรือเซิร์ฟเวอร์สะดุดครั้งเดียวแล้วเด้งออก)
@@ -61,29 +65,42 @@ export default function PairApp() {
     <div className="app">
       <header className="header" style={{ marginBottom: 14 }}>
         <h1 className="title" style={{ fontSize: '1.4rem' }}>{PAIR_TITLE}</h1>
-        <div className="row" style={{ justifyContent: 'center', marginTop: 6, gap: 8 }}>
+        <div className="row wrap" style={{ justifyContent: 'center', marginTop: 6, gap: 8 }}>
           <span className="pill"><User size={14} /> {me.name}</span>
           <HowToButton scenes={PAIR_SCENES} />
         </div>
+        <div className="row" style={{ justifyContent: 'center', marginTop: 8 }}><ElapsedPill t={state} now={now} /></div>
       </header>
-      {!me.paired ? <Waiting /> : (
+      {me.out ? <OutScreen /> : !me.paired ? <Waiting round={state.round} /> : (
         <div className="stack fade-in">
           {state.revealed && me.result ? <Result me={me} /> : <Card me={me} />}
-          {!state.revealed && <Pick me={me} pid={pid} options={state.options} onDone={poll.refresh} />}
+          {!state.revealed && !state.revealAt && <Pick me={me} pid={pid} options={state.options} onDone={poll.refresh} />}
+          {!state.revealed && state.revealAt && <div className="card center"><Hourglass size={28} color="#9d4edd" /><p style={{ marginTop: 6 }}>พี่กดเฉลยแล้ว ดูบนจอใหญ่ได้เลย</p></div>}
         </div>
       )}
+      <RevealCountdown t={state} now={now} />
       {poll.error && <p className="error" style={{ marginTop: 12 }}>{poll.error}</p>}
     </div>
   )
 }
 
-function Waiting() {
+function OutScreen() {
+  return (
+    <div className="card center stack fade-in">
+      <Flag size={40} color="#64748b" style={{ alignSelf: 'center' }} />
+      <h3>ตกรอบแล้ว</h3>
+      <p className="muted">รอบที่แล้วน้องเลือกคู่ไม่ถูก ขอบคุณที่เล่นนะ ดูเพื่อนๆ ลุ้นต่อบนจอใหญ่ได้เลย</p>
+    </div>
+  )
+}
+
+function Waiting({ round }: { round: number }) {
   return (
     <div className="stack fade-in">
       <div className="card center">
-        <Shuffle size={36} color="#ff2e93" />
-        <h3 style={{ marginTop: 6 }}>รอพี่สุ่มคู่</h3>
-        <p className="muted" style={{ marginTop: 6 }}>พอสุ่มแล้ว จอนี้จะบอกว่าน้องได้รูป หรือได้ feature</p>
+        {round > 1 ? <Trophy size={36} color="#ff2e93" /> : <Shuffle size={36} color="#ff2e93" />}
+        <h3 style={{ marginTop: 6 }}>{round > 1 ? `ผ่านเข้ารอบที่ ${round}!` : 'รอพี่สุ่มคู่'}</h3>
+        <p className="muted" style={{ marginTop: 6 }}>{round > 1 ? 'รอพี่สุ่มคู่ใหม่ จอนี้จะบอกว่าน้องได้รูป หรือได้ feature' : 'พอสุ่มแล้ว จอนี้จะบอกว่าน้องได้รูป หรือได้ feature'}</p>
       </div>
       <div className="card stack" style={{ gap: 10 }}>
         <b className="card-title" style={{ marginBottom: 0 }}><ListChecks size={18} /> กติกา</b>
@@ -122,7 +139,7 @@ function Card({ me }: { me: PairMe }) {
   )
 }
 
-function Pick({ me, pid, options, onDone }: { me: PairMe; pid: string; options: { id: string; name: string }[]; onDone: () => void }) {
+function Pick({ me, pid, options, onDone }: { me: PairMe; pid: string; options: PairOption[]; onDone: () => void }) {
   const [sel, setSel] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -148,7 +165,8 @@ function Pick({ me, pid, options, onDone }: { me: PairMe; pid: string; options: 
       setBusy(false)
     }
   }
-  const selName = options.find((o) => o.id === sel)?.name
+  const selOpt = options.find((o) => o.id === sel)
+  const selName = selOpt ? selOpt.name + (selOpt.sid ? ` (${selOpt.sid})` : '') : ''
   return (
     <div className="card stack">
       <b className="card-title" style={{ marginBottom: 0 }}><Search size={18} /> คู่ของน้องคือใคร</b>
@@ -157,7 +175,8 @@ function Pick({ me, pid, options, onDone }: { me: PairMe; pid: string; options: 
         {options.map((o) => (
           <button key={o.id} className={`pair-choice ${sel === o.id ? 'on' : ''}`} onClick={() => setSel(o.id)}>
             <span className="pair-radio">{sel === o.id && <Check size={16} />}</span>
-            {o.name}
+            <span className="pair-choice-name">{o.name}</span>
+            {o.sid && <span className="pair-sid">{o.sid}</span>}
           </button>
         ))}
       </div>
@@ -180,6 +199,7 @@ function Result({ me }: { me: PairMe }) {
         <div className="pair-verdict-ic">{r.correct ? <Check size={56} strokeWidth={3} /> : <X size={56} strokeWidth={3} />}</div>
         <div className="pair-verdict-title">{r.correct ? 'ถูกต้อง!' : 'ไม่ถูก'}</div>
         <div>{r.correct ? 'น้องจับคู่ถูก' : `น้องเลือก ${me.pickName ?? '(ไม่ได้เลือก)'}`}</div>
+        <div className="pair-next">{r.correct ? <><Trophy size={16} /> ได้เล่นรอบต่อไป รอพี่กดเริ่มรอบใหม่</> : <><Flag size={16} /> รอบนี้พลาด ตกรอบ</>}</div>
       </div>
 
       <div className="card stack">
