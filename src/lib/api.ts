@@ -110,7 +110,11 @@ export function usePoll<T>(fn: () => Promise<T>, ms: number, deps: unknown[] = [
 // นาฬิกาที่เทียบกับเวลาเซิร์ฟเวอร์
 export function useNow(serverNow: number | undefined, intervalMs = 250) {
   const offsetRef = useRef(0)
-  if (serverNow) offsetRef.current = serverNow - Date.now()
+  const seenRef = useRef<number | undefined>(undefined)
+  if (serverNow && serverNow !== seenRef.current) {
+    seenRef.current = serverNow
+    offsetRef.current = serverNow - Date.now()
+  }
   const [now, setNow] = useState(() => Date.now() + offsetRef.current)
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now() + offsetRef.current), intervalMs)

@@ -78,7 +78,7 @@ export default function PairApp() {
           {!state.revealed && state.revealAt && <div className="card center"><Hourglass size={28} color="#9d4edd" /><p style={{ marginTop: 6 }}>พี่กดเฉลยแล้ว ดูบนจอใหญ่ได้เลย</p></div>}
         </div>
       )}
-      <RevealCountdown t={state} now={now} />
+      <RevealCountdown t={state} now={now} onDone={poll.refresh} />
       {poll.error && <p className="error" style={{ marginTop: 12 }}>{poll.error}</p>}
     </div>
   )

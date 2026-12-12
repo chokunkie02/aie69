@@ -432,3 +432,5 @@ p { margin: 0; }
 .kick-tag { font-size: 0.72rem; color: var(--text-dim); white-space: nowrap; }
 .kick-btn { flex: 0 0 auto; width: 26px; height: 26px; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 8px; background: #fff; color: var(--bad); cursor: pointer; }
 .kick-btn:hover { background: var(--bad); color: #fff; }
+
+.cd-num.cd-go { font-size: clamp(6rem, 22vw, 14rem); }

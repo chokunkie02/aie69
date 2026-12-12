@@ -29,7 +29,7 @@ export function PairBoard() {
   const top = (
     <>
       <div className="row" style={{ marginBottom: 14 }}><ElapsedPill t={b} now={now} big /></div>
-      <RevealCountdown t={b} now={now} />
+      <RevealCountdown t={b} now={now} onDone={poll.refresh} />
     </>
   )
 
@@ -75,7 +75,7 @@ export function PairBoard() {
     const pct = paired ? Math.round((picked / paired) * 100) : 0
     return (
       <div className="big-timer fade-in">
-        <RevealCountdown t={b} now={now} />
+        <RevealCountdown t={b} now={now} onDone={poll.refresh} />
         <div className="big-timer-round">รอบที่ {b.round}</div>
         <div className="big-timer-label">เริ่มไปแล้ว</div>
         <div className="big-timer-num">{fmtElapsed(end - b.startedAt)}</div>
