@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Loader2, Shuffle, User, Check, X, EyeOff, MessageCircle, Search, Hourglass, Image as ImageIcon, ListChecks, Heart, HeartCrack, Trophy, Flag } from 'lucide-react'
+import { Loader2, Users, Shuffle, User, Check, X, EyeOff, MessageCircle, Search, Hourglass, Image as ImageIcon, ListChecks, Heart, HeartCrack, Trophy, Flag } from 'lucide-react'
 import { apiGet, apiPost, usePoll, useNow } from '../lib/api'
 import { ElapsedPill, RevealCountdown, type PairTiming } from './PairTimer'
 import { Join, SetNickname } from '../player/PlayerApp'
@@ -109,6 +109,7 @@ function Waiting({ round }: { round: number }) {
         <div className="row" style={{ alignItems: 'flex-start' }}><Heart size={18} style={{ flex: '0 0 auto', marginTop: 3 }} /> <span>ทั้งผู้ส่งสารและผู้รับสาร ต้องเลือกชื่อคู่ของตัวเอง</span></div>
         <div className="row" style={{ alignItems: 'flex-start' }}><EyeOff size={18} style={{ flex: '0 0 auto', marginTop: 3 }} /> <span>ห้ามโชว์จอให้คนอื่นดู ต้องคุยกันเท่านั้น</span></div>
         <div className="row" style={{ alignItems: 'flex-start' }}><Check size={18} style={{ flex: '0 0 auto', marginTop: 3 }} /> <span>เจอคู่แล้วเลือกชื่อคู่ เลือกได้ครั้งเดียว</span></div>
+        <div className="row" style={{ alignItems: 'flex-start' }}><Users size={18} style={{ flex: '0 0 auto', marginTop: 3 }} /> <span><b>เลือกซ้ำกับคนอื่นได้</b> การเลือกไม่ใช่การจองตัว ถ้าเพื่อนคนอื่นเลือกคนนั้นไปแล้ว เราก็ยังเลือกคนเดิมได้ เพราะคู่จริงพี่สุ่มไว้แล้วแค่คนเดียว ใครเลือกตรงกับคู่จริงคนนั้นถูก</span></div>
         <div className="row" style={{ alignItems: 'flex-start' }}><Trophy size={18} style={{ flex: '0 0 auto', marginTop: 3 }} /> <span>เลือกถูกได้เล่นรอบต่อไป เลือกผิดตกรอบ</span></div>
       </div>
     </div>
@@ -183,7 +184,7 @@ function Pick({ me, pid, options, onDone }: { me: PairMe; pid: string; options: 
       </div>
       <div className="pair-sticky">
         <button className="btn primary block" disabled={!sel || busy} onClick={submit}>{sel ? `ยืนยัน: ${selName}` : 'แตะชื่อคู่ก่อน'}</button>
-        <p className="muted center" style={{ fontSize: '0.8rem', marginTop: 6 }}>เลือกได้ครั้งเดียว ยืนยันแล้วเปลี่ยนไม่ได้</p>
+        <p className="muted center" style={{ fontSize: '0.8rem', marginTop: 6 }}>เลือกได้ครั้งเดียว ยืนยันแล้วเปลี่ยนไม่ได้<br />ชื่อไหนมีคนเลือกไปแล้ว ก็ยังเลือกได้ ไม่ต้องแย่งกัน</p>
         {err && <p className="error">{err}</p>}
       </div>
     </div>

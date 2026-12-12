@@ -514,6 +514,7 @@ async function handlePair(action: string, body: Record<string, unknown>, query: 
       revealed: st.revealed,
       players: named.map((p) => ({ id: p.id, name: p.name, sid: p.account, paired: !!p.partner, picked: !!p.pick, out: !!p.out })),
       waiting: players.filter((p) => !p.name).length,
+      unnamed: players.filter((p) => !p.name).map((p) => ({ id: p.id, sid: p.account })),
       pairs,
     })
     return true
@@ -553,6 +554,8 @@ async function handlePair(action: string, body: Record<string, unknown>, query: 
     if (cmd === 'pairShuffle') {
       if (st.revealed || st.revealAt) { bad(res, 'เฉลยรอบนี้แล้ว กด "เริ่มรอบต่อไป" ก่อน', 409); return true }
       const free = shuffleArr(named.filter((p) => !p.partner && !p.out))
+      if (free.length === 0) { bad(res, 'ไม่มีใครรอจับคู่', 409); return true }
+      if (free.length % 2 === 1) { bad(res, `คนรอจับคู่มี ${free.length} คน เป็นเลขคี่ ต้องเป็นเลขคู่ เตะคนที่ค้างออก หรือรอเพื่อนอีก 1 คน`, 409); return true }
       const used = new Set(players.map((p) => p.cat).filter(Boolean) as string[])
       if (st.adminCard) used.add(st.adminCard.cat)
       const nextCat = () => {
@@ -570,16 +573,6 @@ async function handlePair(action: string, body: Record<string, unknown>, query: 
         Object.assign(a, { pairId, partner: b.id, role: encFirst ? 'enc' : 'dec', cat })
         Object.assign(b, { pairId, partner: a.id, role: encFirst ? 'dec' : 'enc', cat })
         await save(a); await save(b)
-        made++
-      }
-      if (free.length === 1 && !st.adminCard) {
-        const a = free.pop()!
-        const cat = nextCat()
-        const role: 'enc' | 'dec' = Math.random() < 0.5 ? 'enc' : 'dec'
-        Object.assign(a, { pairId: crypto.randomUUID(), partner: PAIR_ADMIN, role, cat })
-        await save(a)
-        st.adminCard = { role: role === 'enc' ? 'dec' : 'enc', cat, partner: a.id }
-        await store.kvPut('pair:state', st)
         made++
       }
       // เริ่มจับเวลาตอนสุ่มคู่ครั้งแรกของรอบ
@@ -612,6 +605,16 @@ async function handlePair(action: string, body: Record<string, unknown>, query: 
       }
       await store.kvPut('pair:state', { revealed: false, round: (st.round ?? 1) + 1 })
       res.status(200).json({ ok: true, stay, out: outNow })
+      return true
+    }
+    if (cmd === 'pairKick') { // เตะผู้เล่นที่ค้างในระบบ คู่ของเขากลับไปรอสุ่มใหม่
+      const p = players.find((q) => q.id === String(body.target ?? ''))
+      if (!p) { bad(res, 'ไม่พบผู้เล่นนี้', 404); return true }
+      if (p.partner === PAIR_ADMIN) { delete st.adminCard; await store.kvPut('pair:state', st) }
+      const mate = players.find((q) => q.id === p.partner)
+      if (mate) { delete mate.pairId; delete mate.partner; delete mate.role; delete mate.cat; delete mate.pick; delete mate.pickedAt; await save(mate) }
+      await store.kvDelPrefix('pp:' + p.id)
+      res.status(200).json({ ok: true, name: p.name || p.account, mate: mate?.name ?? null })
       return true
     }
     if (cmd === 'pairReset') {

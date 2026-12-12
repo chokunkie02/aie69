@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { GAME1_ENABLED } from '../games'
-import { Check, X, Users, Shuffle, Eye, RotateCcw, IdCard, Image as ImageIcon, ListChecks, KeyRound, Trophy } from 'lucide-react'
+import { Check, X, Users, Shuffle, Eye, RotateCcw, Image as ImageIcon, ListChecks, KeyRound, Trophy, UserX, Search } from 'lucide-react'
 import { apiGet, apiPost, usePoll, useNow } from '../lib/api'
 import { useConfirm } from '../lib/confirm'
 import { ElapsedPill, RevealCountdown, fmtElapsed, type PairTiming } from './PairTimer'
@@ -12,6 +12,7 @@ export const PAIR_GAME_CODE = '6710110055'
 interface PairBoardResp extends PairTiming {
   players: { id: string; name: string; sid: string; paired: boolean; picked: boolean; out: boolean }[]
   waiting: number
+  unnamed: { id: string; sid: string }[]
   pairs: { cat: string; catName: string; features: string[]; members: { name: string; sid: string; role: string; correct: boolean; pickName: string | null }[] }[]
 }
 
@@ -82,11 +83,16 @@ export function PairBoard() {
           <div className="big-timer-bar"><div style={{ width: `${pct}%` }} /></div>
           <div className="big-timer-stat"><Check size={22} /> เลือกคู่แล้ว <b>{picked}</b> / {paired} คน</div>
         </div>
-        <div className="row wrap" style={{ gap: 8, justifyContent: 'center', maxWidth: 1100 }}>
-          {playing.filter((p) => p.paired).map((p) => (
-            <span key={p.id} className="chip" style={{ background: p.picked ? 'var(--good-soft)' : '#fff' }}>
-              {p.picked && <Check size={14} style={{ verticalAlign: -2 }} />} {p.name}
-            </span>
+        <div className="bt-players">
+          {playing.filter((p) => p.paired).map((p, i) => (
+            <div key={p.id} className={`bt-player ${p.picked ? 'done' : ''}`} style={{ animationDelay: `${i * 40}ms` }}>
+              <div className="bt-avatar">{[...p.name][0] ?? '?'}</div>
+              <div className="bt-info">
+                <b>{p.name}</b>
+                <span className="bt-sid">{p.sid}</span>
+              </div>
+              <div className="bt-status">{p.picked ? <><Check size={16} /> เลือกแล้ว</> : <><Search size={15} /> กำลังหา<span className="bt-dots"><i /><i /><i /></span></>}</div>
+            </div>
           ))}
         </div>
       </div>
@@ -113,6 +119,7 @@ export function PairBoard() {
             'พี่สุ่มคู่ลับๆ ผู้ส่งสารได้รูป ผู้รับสารได้คำใบ้ของรูปนั้น',
             'เดินคุยกันหาคู่ ผู้ส่งสารห้ามพูดชื่อรูปตรงๆ และห้ามโชว์จอ',
             'เจอแล้วเลือกชื่อคู่ เลือกได้ครั้งเดียว แล้วรอเฉลยบนจอนี้',
+            'เลือกซ้ำกับคนอื่นได้ ไม่ใช่การจองตัว ถ้ามีคนเลือกคนนั้นไปแล้วเราก็ยังเลือกได้ คู่จริงมีคนเดียวที่พี่สุ่มไว้',
             'ใครเลือกถูกได้เล่นรอบต่อไป ใครผิดตกรอบ',
           ].map((t, i) => (
             <div key={t} className="step"><div className="step-num">{i + 1}</div><div style={{ paddingTop: 6 }}>{t}</div></div>
@@ -142,42 +149,51 @@ export function PairBoard() {
 /* ปุ่มคุมเกมหาคู่ (อยู่ในแผงคุมเกม) */
 export function PairControls({ pin }: { pin: string }) {
   const [msg, setMsg] = useState<string | null>(null)
-  const [card, setCard] = useState<{ role: 'enc' | 'dec'; cat: string | null; features: string[] | null } | null | undefined>(undefined)
+  const roster = usePoll(() => apiGet<PairBoardResp>('pboard'), 3000)
   const [busy, setBusy] = useState(false)
   const [dialog, ask] = useConfirm()
-  const send = async (cmd: string) => {
+  const send = async (cmd: string, target?: string) => {
     setBusy(true); setMsg(null)
     try {
-      const r = await apiPost<{ made?: number; left?: number; card?: typeof card; stay?: number; out?: number }>('admin', { pin, cmd }, 1)
-      if (cmd === 'pairShuffle') setMsg(`จับคู่ใหม่ ${r.made ?? 0} คู่${r.left ? ` เหลือรอ ${r.left} คน` : ''}`)
-      if (cmd === 'pairAdminCard') setCard(r.card ?? null)
-      if (cmd === 'pairReset') { setCard(undefined); setMsg('รีเซ็ตเกมหาคู่แล้ว') }
+      const r = await apiPost<{ made?: number; stay?: number; out?: number; name?: string; mate?: string | null }>('admin', { pin, cmd, target }, 1)
+      if (cmd === 'pairShuffle') setMsg(`จับคู่ใหม่ ${r.made ?? 0} คู่ เริ่มจับเวลาแล้ว`)
+      if (cmd === 'pairReset') setMsg('รีเซ็ตเกมหาคู่แล้ว')
       if (cmd === 'pairReveal') setMsg('นับถอยหลัง 5 วินาที แล้วเฉลยบนจอ')
-      if (cmd === 'pairNext') { setCard(undefined); setMsg(`เริ่มรอบใหม่: ได้เล่นต่อ ${r.stay ?? 0} คน ตกรอบ ${r.out ?? 0} คน กดสุ่มคู่ได้เลย`) }
+      if (cmd === 'pairNext') setMsg(`เริ่มรอบใหม่: ได้เล่นต่อ ${r.stay ?? 0} คน ตกรอบ ${r.out ?? 0} คน กดสุ่มคู่ได้เลย`)
+      if (cmd === 'pairKick') setMsg(`เตะ ${r.name} ออกแล้ว${r.mate ? ` ${r.mate} กลับไปรอสุ่มคู่ใหม่` : ''}`)
+      roster.refresh()
     } catch (e) {
       setMsg(e instanceof Error ? e.message : 'ผิดพลาด')
     } finally {
       setBusy(false)
     }
   }
-  const CardIcon = card?.cat ? PAIR_ICONS[card.cat] : null
+  const rb = roster.data
+  const waitingFree = rb ? rb.players.filter((p) => !p.paired && !p.out).length : 0
+  const people = rb ? [...rb.players.map((p) => ({ id: p.id, name: p.name, sid: p.sid, tag: p.out ? 'ตกรอบ' : p.picked ? 'เลือกแล้ว' : p.paired ? 'มีคู่' : 'รอสุ่ม' })), ...rb.unnamed.map((u) => ({ id: u.id, name: '', sid: u.sid, tag: 'ยังไม่ตั้งชื่อ' }))] : []
   return (
     <>
-      <button className="btn primary sm" disabled={busy} onClick={() => send('pairShuffle')}><Shuffle size={16} /> สุ่มคู่</button>
-      <p className="muted" style={{ fontSize: '0.8rem' }}>สุ่มเฉพาะคนที่ยังไม่มีคู่ ถ้าคนเป็นเลขคี่ พี่แอดมินจะเป็นคู่ให้คนที่เหลือ</p>
-      <button className="btn sm" disabled={busy} onClick={() => send('pairAdminCard')}><IdCard size={16} /> การ์ดของพี่แอดมิน</button>
-      {card === null && <p className="muted">พี่แอดมินยังไม่มีคู่</p>}
-      {card && (
-        <div className="card" style={{ padding: 12, boxShadow: 'none' }}>
-          <b>พี่แอดมินคือ {ROLE_NAME[card.role]}</b>
-          {CardIcon && <div className="center" style={{ marginTop: 8 }}><CardIcon size={64} /></div>}
-          {card.features && <ol style={{ margin: '6px 0 0 20px' }}>{card.features.map((f) => <li key={f}>{f}</li>)}</ol>}
-        </div>
-      )}
+      <button className="btn primary sm" disabled={busy || waitingFree === 0 || waitingFree % 2 === 1} onClick={() => send('pairShuffle')}><Shuffle size={16} /> สุ่มคู่ ({waitingFree} คน)</button>
+      <p className="muted" style={{ fontSize: '0.8rem' }}>
+        {waitingFree % 2 === 1 ? <b style={{ color: 'var(--bad)' }}>คนรอสุ่มเป็นเลขคี่ ({waitingFree} คน) ต้องเป็นเลขคู่ เตะคนที่ค้างออก หรือรอเพื่อนอีก 1 คน</b> : 'สุ่มเฉพาะคนที่ยังไม่มีคู่ ต้องเป็นเลขคู่ถึงจะกดได้'}
+      </p>
       <button className="btn sm" disabled={busy} onClick={async () => { if (await ask({ title: 'เฉลยคู่บนจอใหญ่?', body: 'จะนับถอยหลัง 5 วินาทีทั้งบนจอใหญ่และมือถือน้อง แล้วเฉลย หลังจากนี้น้องจะเลือกคู่ไม่ได้แล้ว', ok: 'เฉลยเลย' })) send('pairReveal') }}><Eye size={16} /> เฉลยคู่</button>
       <button className="btn sm" disabled={busy} onClick={async () => { if (await ask({ title: 'เริ่มรอบต่อไป?', body: 'คนที่เลือกคู่ถูกได้เล่นต่อ คนที่เลือกผิดจะตกรอบ แล้วค่อยกดสุ่มคู่ใหม่', ok: 'เริ่มรอบต่อไป' })) send('pairNext') }}><Trophy size={16} /> เริ่มรอบต่อไป</button>
       <button className="btn ghost sm" disabled={busy} onClick={async () => { if (await ask({ title: 'รีเซ็ตเกมหาคู่?', body: 'ล้างผู้เล่นและผลทุกรอบ น้องต้องล็อกอินใหม่ทั้งหมด', ok: 'รีเซ็ต', danger: true })) send('pairReset') }}><RotateCcw size={14} /> รีเซ็ตเกมหาคู่</button>
       {msg && <p className="muted">{msg}</p>}
+      <div className="kick-box">
+        <b className="row" style={{ gap: 6 }}><UserX size={16} /> เตะคนที่ค้าง ({people.length} คน)</b>
+        <div className="kick-list">
+          {people.map((p) => (
+            <div key={p.id} className="kick-row">
+              <span className="kick-name"><b>{p.name || '(ยังไม่ตั้งชื่อ)'}</b> <span className="pair-sid">{p.sid}</span></span>
+              <span className="kick-tag">{p.tag}</span>
+              <button className="kick-btn" title="เตะออก" disabled={busy} onClick={async () => { if (await ask({ title: `เตะ ${p.name || p.sid} ออก?`, body: 'ลบออกจากเกม รหัสนี้ล็อกอินใหม่ได้ ถ้ามีคู่อยู่ คู่ของเขาจะกลับไปรอสุ่มใหม่', ok: 'เตะออก', danger: true })) send('pairKick', p.id) }}><X size={14} /></button>
+            </div>
+          ))}
+          {people.length === 0 && <span className="muted" style={{ fontSize: '0.85rem' }}>ยังไม่มีใครเข้าเกม</span>}
+        </div>
+      </div>
       {dialog}
     </>
   )

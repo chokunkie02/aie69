@@ -405,3 +405,30 @@ p { margin: 0; }
 .big-timer-bar > div { height: 100%; background: var(--good); transition: width 0.6s ease; }
 .big-timer-stat { display: flex; align-items: center; gap: 8px; font-size: clamp(1.1rem, 2vw, 1.7rem); font-weight: 600; }
 .big-timer-stat b { color: var(--primary); font-size: 1.3em; }
+
+/* รายชื่อใต้เวลาตัวใหญ่ */
+.bt-players { width: min(1180px, 96%); display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; margin-top: 6px; }
+.bt-player { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #fff; border: 3px solid var(--ink); border-radius: 16px; box-shadow: 4px 4px 0 var(--ink); text-align: left; animation: bt-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both; transition: background 0.3s, transform 0.3s; }
+.bt-player.done { background: var(--good-soft); transform: translateY(-2px); }
+.bt-avatar { flex: 0 0 auto; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); border: 2px solid var(--ink); font-weight: 800; font-size: 1.2rem; }
+.bt-player.done .bt-avatar { background: var(--good); color: #fff; }
+.bt-info { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.bt-info b { font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bt-sid { font-size: 0.75rem; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.bt-status { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem; font-weight: 700; color: var(--text-dim); }
+.bt-player.done .bt-status { color: var(--good); }
+.bt-dots { display: inline-flex; gap: 2px; margin-left: 1px; }
+.bt-dots i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: bt-dot 1.2s infinite; }
+.bt-dots i:nth-child(2) { animation-delay: 0.2s; }
+.bt-dots i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes bt-in { from { opacity: 0; transform: translateY(14px) scale(0.9); } to { opacity: 1; transform: none; } }
+@keyframes bt-dot { 0%, 60%, 100% { opacity: 0.25; } 30% { opacity: 1; } }
+
+/* แผงคุมเกม: เตะคนที่ค้าง */
+.kick-box { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 2px dashed #e2e8f0; }
+.kick-list { max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 2px; }
+.kick-row { display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 10px; border: 2px solid #e2e8f0; border-radius: 10px; font-size: 0.85rem; }
+.kick-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kick-tag { font-size: 0.72rem; color: var(--text-dim); white-space: nowrap; }
+.kick-btn { flex: 0 0 auto; width: 26px; height: 26px; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 8px; background: #fff; color: var(--bad); cursor: pointer; }
+.kick-btn:hover { background: var(--bad); color: #fff; }

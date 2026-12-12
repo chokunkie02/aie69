@@ -121,7 +121,7 @@ export const PAIR_SCENES: Scene[] = [
   },
   {
     title: 'เลือกชื่อคู่ ได้ครั้งเดียว',
-    caption: 'มั่นใจแล้วเลือกชื่อคู่ในมือถือแล้วกดยืนยัน มีรหัสนักศึกษาต่อท้ายชื่อ กันชื่อซ้ำ เลือกแล้วเปลี่ยนไม่ได้',
+    caption: 'มั่นใจแล้วเลือกชื่อคู่แล้วกดยืนยัน เลือกได้ครั้งเดียว ถ้าเพื่อนคนอื่นเลือกคนนั้นไปแล้วก็ยังเลือกได้ ไม่ใช่การจองตัว คู่จริงมีคนเดียวที่พี่สุ่มไว้',
     ms: 7500,
     render: (t) => {
       const sel = t > 2400
@@ -138,7 +138,7 @@ export const PAIR_SCENES: Scene[] = [
                 </div>
               ))}
               <FakeBtn pressed={t > 4000 && t < 4400} dim={!sel}>{sel ? 'ยืนยัน: ภูผา' : 'แตะชื่อคู่ก่อน'}</FakeBtn>
-              <div className="htp-label center">เลือกได้ครั้งเดียว</div>
+              <div className="htp-label center">เลือกได้ครั้งเดียว · เลือกซ้ำกับคนอื่นได้</div>
             </div>
           ) : (
             <div className="htp-col center pop" style={{ marginTop: 60 }}>
