@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { GAME1_ENABLED } from '../games'
-import { Check, X, Users, Shuffle, Eye, RotateCcw, Image as ImageIcon, ListChecks, KeyRound, Trophy, UserX, Search } from 'lucide-react'
+import { Check, X, Users, Shuffle, Eye, RotateCcw, Repeat, Image as ImageIcon, ListChecks, KeyRound, Trophy, UserX, Search } from 'lucide-react'
 import { apiGet, apiPost, usePoll, useNow } from '../lib/api'
 import { useConfirm } from '../lib/confirm'
 import { ElapsedPill, RevealCountdown, fmtElapsed, type PairTiming } from './PairTimer'
@@ -155,9 +155,10 @@ export function PairControls({ pin }: { pin: string }) {
   const send = async (cmd: string, target?: string) => {
     setBusy(true); setMsg(null)
     try {
-      const r = await apiPost<{ made?: number; stay?: number; out?: number; name?: string; mate?: string | null }>('admin', { pin, cmd, target }, 1)
+      const r = await apiPost<{ made?: number; stay?: number; out?: number; name?: string; mate?: string | null; players?: number }>('admin', { pin, cmd, target }, 1)
       if (cmd === 'pairShuffle') setMsg(`จับคู่ใหม่ ${r.made ?? 0} คู่ เริ่มจับเวลาแล้ว`)
       if (cmd === 'pairReset') setMsg('รีเซ็ตเกมหาคู่แล้ว')
+      if (cmd === 'pairRestart') setMsg(`เล่นใหม่แล้ว ทุกคน ${r.players ?? 0} คนกลับมารอบที่ 1 กดสุ่มคู่ได้เลย`)
       if (cmd === 'pairReveal') setMsg('นับถอยหลัง 5 วินาที แล้วเฉลยบนจอ')
       if (cmd === 'pairNext') setMsg(`เริ่มรอบใหม่: ได้เล่นต่อ ${r.stay ?? 0} คน ตกรอบ ${r.out ?? 0} คน กดสุ่มคู่ได้เลย`)
       if (cmd === 'pairKick') setMsg(`เตะ ${r.name} ออกแล้ว${r.mate ? ` ${r.mate} กลับไปรอสุ่มคู่ใหม่` : ''}`)
@@ -179,7 +180,8 @@ export function PairControls({ pin }: { pin: string }) {
       </p>
       <button className="btn sm" disabled={busy} onClick={async () => { if (await ask({ title: 'เฉลยคู่บนจอใหญ่?', body: 'จะนับถอยหลัง 5 วินาทีทั้งบนจอใหญ่และมือถือน้อง แล้วเฉลย หลังจากนี้น้องจะเลือกคู่ไม่ได้แล้ว', ok: 'เฉลยเลย' })) send('pairReveal') }}><Eye size={16} /> เฉลยคู่</button>
       <button className="btn sm" disabled={busy} onClick={async () => { if (await ask({ title: 'เริ่มรอบต่อไป?', body: 'คนที่เลือกคู่ถูกได้เล่นต่อ คนที่เลือกผิดจะตกรอบ แล้วค่อยกดสุ่มคู่ใหม่', ok: 'เริ่มรอบต่อไป' })) send('pairNext') }}><Trophy size={16} /> เริ่มรอบต่อไป</button>
-      <button className="btn ghost sm" disabled={busy} onClick={async () => { if (await ask({ title: 'รีเซ็ตเกมหาคู่?', body: 'ล้างผู้เล่นและผลทุกรอบ น้องต้องล็อกอินใหม่ทั้งหมด', ok: 'รีเซ็ต', danger: true })) send('pairReset') }}><RotateCcw size={14} /> รีเซ็ตเกมหาคู่</button>
+      <button className="btn sm" disabled={busy} onClick={async () => { if (await ask({ title: 'เล่นใหม่ทุกคน?', body: 'ทุกคนยังอยู่ในระบบ ชื่อเดิม ไม่ต้องล็อกอินใหม่ แต่ล้างคู่ ผลการเลือก และคนที่ตกรอบ กลับไปเริ่มรอบที่ 1 พร้อมกันทุกคน', ok: 'เล่นใหม่' })) send('pairRestart') }}><Repeat size={16} /> เล่นใหม่ทุกคน (ไม่ต้องล็อกอินใหม่)</button>
+      <button className="btn ghost sm" disabled={busy} onClick={async () => { if (await ask({ title: 'รีเซ็ตเกมหาคู่?', body: 'ลบผู้เล่นทุกคนออกจากระบบ และล้างผลทุกรอบ น้องต้องล็อกอินและตั้งชื่อใหม่ทั้งหมด', ok: 'รีเซ็ต', danger: true })) send('pairReset') }}><RotateCcw size={14} /> รีเซ็ตทั้งหมด (ล็อกอินใหม่)</button>
       {msg && <p className="muted">{msg}</p>}
       <div className="kick-box">
         <b className="row" style={{ gap: 6 }}><UserX size={16} /> เตะคนที่ค้าง ({people.length} คน)</b>

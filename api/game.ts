@@ -617,6 +617,15 @@ async function handlePair(action: string, body: Record<string, unknown>, query: 
       res.status(200).json({ ok: true, name: p.name || p.account, mate: mate?.name ?? null })
       return true
     }
+    if (cmd === 'pairRestart') { // เล่นใหม่ทุกคน: ทุกคนยังล็อกอินอยู่ ชื่อเดิม แต่ล้างคู่ ผลเลือก และการตกรอบ
+      for (const p of players) {
+        delete p.pairId; delete p.partner; delete p.role; delete p.cat; delete p.pick; delete p.pickedAt; delete p.out
+        await save(p)
+      }
+      await store.kvPut('pair:state', { revealed: false, round: 1 })
+      res.status(200).json({ ok: true, players: named.length })
+      return true
+    }
     if (cmd === 'pairReset') {
       await store.kvDelPrefix('pp:')
       await store.kvPut('pair:state', { revealed: false, round: 1 })
