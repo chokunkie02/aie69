@@ -413,7 +413,7 @@ function boardView(players: Player[], phase: Phase) {
 // รหัสเข้าเกม (หน้าแรกของเว็บ)
 const GAME_CODES: Record<string, 'train' | 'pair'> = { '6710110589': 'train', '6710110055': 'pair' }
 
-// ประเภทรูป: Encoder ได้รูป (ไอคอน) ส่วน Decoder ได้ feature ของรูปนั้น
+// ประเภทรูป: ผู้ส่งสาร (enc) ได้รูป (ไอคอน) ส่วนผู้รับสาร (dec) ได้ feature ของรูปนั้น
 export const PAIR_CATS: { key: string; name: string; features: string[] }[] = [
   { key: 'airplane', name: 'เครื่องบิน', features: ['บินได้', 'มีปีกแต่ไม่มีขน', 'ตอนขึ้นเสียงดังมาก'] },
   { key: 'car', name: 'รถยนต์', features: ['มี 4 ล้อ', 'เล็กกว่ารถบรรทุก', 'ขับไปเที่ยวกับครอบครัว'] },
@@ -466,7 +466,7 @@ function pairMeView(p: PairPlayer, players: PairPlayer[], st: PairState) {
     out: !!p.out,
     paired: !!p.partner,
     role: p.role ?? null,
-    // Encoder เห็นแค่รูป Decoder เห็นแค่ feature
+    // ผู้ส่งสารเห็นแค่รูป ผู้รับสารเห็นแค่ feature
     cat: p.role === 'enc' ? p.cat ?? null : null,
     features: p.role === 'dec' ? cat?.features ?? null : null,
     pick: p.pick ?? null,

@@ -104,11 +104,12 @@ function Waiting({ round }: { round: number }) {
       </div>
       <div className="card stack" style={{ gap: 10 }}>
         <b className="card-title" style={{ marginBottom: 0 }}><ListChecks size={18} /> กติกา</b>
-        <div className="row" style={{ alignItems: 'flex-start' }}><ImageIcon size={18} style={{ flex: '0 0 auto', marginTop: 3 }} /> <span><b>Encoder</b> ได้รูป ต้องอธิบายรูปเป็น feature ห้ามพูดชื่อตรงๆ</span></div>
-        <div className="row" style={{ alignItems: 'flex-start' }}><Search size={18} style={{ flex: '0 0 auto', marginTop: 3 }} /> <span><b>Decoder</b> ได้ feature ต้องฟังแล้วหาคนที่ถือรูปที่ตรงกัน</span></div>
-        <div className="row" style={{ alignItems: 'flex-start' }}><Heart size={18} style={{ flex: '0 0 auto', marginTop: 3 }} /> <span>ทั้งสองฝั่ง (Encoder และ Decoder) ต้องเลือกชื่อคู่ของตัวเอง</span></div>
+        <div className="row" style={{ alignItems: 'flex-start' }}><ImageIcon size={18} style={{ flex: '0 0 auto', marginTop: 3 }} /> <span><b>ผู้ส่งสาร</b> ได้รูป ต้องอธิบายรูปให้คนอื่นฟัง ห้ามพูดชื่อตรงๆ</span></div>
+        <div className="row" style={{ alignItems: 'flex-start' }}><Search size={18} style={{ flex: '0 0 auto', marginTop: 3 }} /> <span><b>ผู้รับสาร</b> ได้คำใบ้ (feature) ต้องฟังแล้วหาคนที่ถือรูปที่ตรงกัน</span></div>
+        <div className="row" style={{ alignItems: 'flex-start' }}><Heart size={18} style={{ flex: '0 0 auto', marginTop: 3 }} /> <span>ทั้งผู้ส่งสารและผู้รับสาร ต้องเลือกชื่อคู่ของตัวเอง</span></div>
         <div className="row" style={{ alignItems: 'flex-start' }}><EyeOff size={18} style={{ flex: '0 0 auto', marginTop: 3 }} /> <span>ห้ามโชว์จอให้คนอื่นดู ต้องคุยกันเท่านั้น</span></div>
         <div className="row" style={{ alignItems: 'flex-start' }}><Check size={18} style={{ flex: '0 0 auto', marginTop: 3 }} /> <span>เจอคู่แล้วเลือกชื่อคู่ เลือกได้ครั้งเดียว</span></div>
+        <div className="row" style={{ alignItems: 'flex-start' }}><Trophy size={18} style={{ flex: '0 0 auto', marginTop: 3 }} /> <span>เลือกถูกได้เล่นรอบต่อไป เลือกผิดตกรอบ</span></div>
       </div>
     </div>
   )

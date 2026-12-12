@@ -17,4 +17,4 @@ export const PAIR_ICONS: Record<string, LucideIcon> = {
   turtle: Turtle,
 }
 
-export const ROLE_NAME = { enc: 'Encoder', dec: 'Decoder' } as const
+export const ROLE_NAME = { enc: 'ผู้ส่งสาร', dec: 'ผู้รับสาร' } as const
